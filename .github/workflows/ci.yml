@@ -166,8 +166,11 @@ jobs:
       # Trivy resolves transitive dependencies from POMs. Reading them from a filled ~/.m2
       # avoids fetching them from Maven Central, which rate-limits (429) shared runner IPs.
       # Usually a no-op, since the cache restored above already has them.
+      # The plugin is named by groupId:artifactId, not the "dependency:" prefix: resolving a
+      # prefix downloads plugin-group metadata from Maven Central, and when that times out the
+      # step fails with "No plugin found for prefix". The version comes from the Boot parent.
       - name: Resolve dependencies into ~/.m2
-        run: bash ./mvnw -B -ntp -q dependency:resolve
+        run: bash ./mvnw -B -ntp -q org.apache.maven.plugins:maven-dependency-plugin:resolve
 
       # Pinned to a commit SHA rather than a tag, so a moved tag can't change what runs here.
       # Report-only for now (exit-code 0): findings are shown, they don't fail the build.
