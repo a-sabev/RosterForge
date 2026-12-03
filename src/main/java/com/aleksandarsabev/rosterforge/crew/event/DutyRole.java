@@ -16,6 +16,8 @@ public enum DutyRole {
     SENIOR_CABIN_CREW("SENIOR_CABIN_CREW"),
     CABIN_CREW("CABIN_CREW");
 
+    private static final String UNKNOWN_CODE = "Unknown duty role code '%s'";
+
     private final String code;
 
     DutyRole(String code) {
@@ -34,6 +36,6 @@ public enum DutyRole {
                 return role;
             }
         }
-        throw new IllegalArgumentException("Unknown duty role code '" + code + "'");
+        throw new IllegalArgumentException(UNKNOWN_CODE.formatted(code));
     }
 }

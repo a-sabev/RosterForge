@@ -28,6 +28,8 @@ public final class CrewMemberEventCodec {
             .stream()
             .collect(Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
 
+    private static final String UNREGISTERED_TYPE = "No type name registered for %s";
+
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     static Set<Class<? extends CrewMemberEvent>> registeredTypes() {
@@ -38,7 +40,7 @@ public final class CrewMemberEventCodec {
     public String typeName(CrewMemberEvent event) {
         String name = TYPE_NAMES.get(event.getClass());
         if (name == null) {
-            throw new IllegalStateException("No type name registered for " + event.getClass().getName());
+            throw new IllegalStateException(UNREGISTERED_TYPE.formatted(event.getClass().getName()));
         }
         return name;
     }

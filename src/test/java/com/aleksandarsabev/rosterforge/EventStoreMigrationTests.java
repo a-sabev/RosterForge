@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class EventStoreMigrationTests {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2");
+        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
     }
 
@@ -75,19 +76,24 @@ class EventStoreMigrationTests {
         assertThat(constraints).isEqualTo(1);
     }
 
-    @Test
-    @Transactional // rolls back, so no test row is left in the shared database
-    void acceptsAUserAndASystemActor() {
-        insert("USER", "3f2c9a1e-0000-4000-8000-000000000001", "CREW_CONTROLLER");
-        insert("SYSTEM", "roster-generator", null);
+    // The insert tests below are @Transactional and roll back. Other test classes commit rows
+    // into the same database, and stored events can never be deleted (V3), so every test uses
+    // its own aggregate id and counts only its own rows.
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM event_store.events", Integer.class)).isEqualTo(2);
+    @Test
+    @Transactional
+    void acceptsAUserAndASystemActor() {
+        UUID aggregate = UUID.randomUUID();
+        insert(aggregate, 1, "USER", "3f2c9a1e-0000-4000-8000-000000000001", "CREW_CONTROLLER");
+        insert(aggregate, 2, "SYSTEM", "roster-generator", null);
+
+        assertThat(countFor(aggregate)).isEqualTo(2);
     }
 
     @Test
     @Transactional
     void rejectsAUserActorWithoutARole() {
-        assertThatThrownBy(() -> insert("USER", "3f2c9a1e-0000-4000-8000-000000000001", null))
+        assertThatThrownBy(() -> insert(UUID.randomUUID(), 1, "USER", "3f2c9a1e-0000-4000-8000-000000000001", null))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_events_user_has_role");
     }
@@ -95,18 +101,51 @@ class EventStoreMigrationTests {
     @Test
     @Transactional
     void rejectsAnUnknownActorType() {
-        assertThatThrownBy(() -> insert("DEPARTMENT", "crew-operations", "CREW_PLANNER"))
+        assertThatThrownBy(() -> insert(UUID.randomUUID(), 1, "DEPARTMENT", "crew-operations", "CREW_PLANNER"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_events_actor_type");
     }
 
-    private void insert(String actorType, String actorId, String actorRole) {
+    @Test
+    @Transactional
+    void storedEventsCannotBeUpdated() {
+        UUID aggregate = UUID.randomUUID();
+        insert(aggregate, 1, "SYSTEM", "roster-generator", null);
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE event_store.events SET event_type = 'Changed' WHERE aggregate_id = ?", aggregate))
+                .hasMessageContaining("event_store.events is append-only: UPDATE is not allowed");
+    }
+
+    @Test
+    @Transactional
+    void storedEventsCannotBeDeleted() {
+        UUID aggregate = UUID.randomUUID();
+        insert(aggregate, 1, "SYSTEM", "roster-generator", null);
+
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM event_store.events WHERE aggregate_id = ?", aggregate))
+                .hasMessageContaining("event_store.events is append-only: DELETE is not allowed");
+    }
+
+    @Test
+    @Transactional
+    void theEventTableCannotBeTruncated() {
+        assertThatThrownBy(() -> jdbc.execute("TRUNCATE event_store.events"))
+                .hasMessageContaining("event_store.events is append-only: TRUNCATE is not allowed");
+    }
+
+    private void insert(UUID aggregateId, long version, String actorType, String actorId, String actorRole) {
         jdbc.update("""
                         INSERT INTO event_store.events
                             (aggregate_id, aggregate_type, version, event_type, payload, occurred_at,
                              actor_type, actor_id, actor_role, correlation_id)
-                        VALUES (gen_random_uuid(), 'CrewMember', 1, 'DutyAssigned', '{}'::jsonb, now(),
+                        VALUES (?, 'CrewMember', ?, 'DutyAssigned', '{}'::jsonb, now(),
                                 ?, ?, ?, gen_random_uuid())
-                        """, actorType, actorId, actorRole);
+                        """, aggregateId, version, actorType, actorId, actorRole);
+    }
+
+    private int countFor(UUID aggregateId) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM event_store.events WHERE aggregate_id = ?", Integer.class, aggregateId);
     }
 }
