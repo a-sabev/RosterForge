@@ -8,7 +8,7 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
     // The JVM image, same as docker/compose.yaml. The GraalVM kafka-native image segfaults
     // on some CI runner CPUs, which made the build fail depending on the machine.

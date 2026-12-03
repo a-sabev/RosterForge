@@ -6,12 +6,13 @@ package com.aleksandarsabev.rosterforge.crew.event;
  */
 public class UnknownEventTypeException extends RuntimeException {
 
+    private static final String MESSAGE = "Unknown event type '%s' (event id %d); no Java type is registered for it";
+
     private final String eventType;
     private final long eventId;
 
     public UnknownEventTypeException(String eventType, long eventId) {
-        super("Unknown event type '" + eventType + "' (event id " + eventId
-                + "); no Java type is registered for it");
+        super(MESSAGE.formatted(eventType, eventId));
         this.eventType = eventType;
         this.eventId = eventId;
     }

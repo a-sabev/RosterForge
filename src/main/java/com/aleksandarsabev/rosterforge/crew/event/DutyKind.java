@@ -14,6 +14,8 @@ public enum DutyKind {
     FLIGHT("FLIGHT"),
     TRAINING("TRAINING");
 
+    private static final String UNKNOWN_CODE = "Unknown duty kind code '%s'";
+
     private final String code;
 
     DutyKind(String code) {
@@ -32,6 +34,6 @@ public enum DutyKind {
                 return kind;
             }
         }
-        throw new IllegalArgumentException("Unknown duty kind code '" + code + "'");
+        throw new IllegalArgumentException(UNKNOWN_CODE.formatted(code));
     }
 }
