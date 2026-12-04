@@ -4,23 +4,14 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 /**
- * A crew member was removed from a duty.
+ * A crew member was taken off a duty.
  *
- * <p>Carries the same duty copy as {@link DutyAssigned}, so a replay knows exactly what was
- * removed without looking anything up.
- *
- * <p>JSON field names are declared explicitly: they are stored forever, so renaming a record
- * component must not change them.
+ * <p>Carries the same copy of the duty as {@link DutyAssigned}, so a replay knows what was
+ * removed without looking it up.
  */
-public record DutyUnassigned(
-        @JsonProperty("dutyId") UUID dutyId,
-        @JsonProperty("kind") DutyKind kind,
-        @JsonProperty("start") Instant start,
-        @JsonProperty("end") Instant end,
-        @JsonProperty("role") DutyRole role) implements CrewMemberEvent {
+public record DutyUnassigned(UUID dutyId, DutyKind kind, Instant start, Instant end, DutyRole role)
+        implements CrewMemberEvent {
 
     public DutyUnassigned {
         Objects.requireNonNull(dutyId, "dutyId");

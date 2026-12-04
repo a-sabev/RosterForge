@@ -1,11 +1,9 @@
-package com.aleksandarsabev.rosterforge.eventstore;
+package com.aleksandarsabev.rosterforge.eventstore.exception;
 
 import java.util.UUID;
 
 /**
- * The history was not at the version the caller expected: someone else appended first, or the
- * caller's expected version is wrong. Nothing was stored. The caller can reload the history,
- * decide again and retry.
+ * The history changed since the caller read it, so nothing was saved. Reload it and try again.
  */
 public class ConcurrencyConflictException extends RuntimeException {
 

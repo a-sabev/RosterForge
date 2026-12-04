@@ -1,13 +1,10 @@
 package com.aleksandarsabev.rosterforge.crew.event;
 
 /**
- * A fact in a crew member's history (aggregate type {@code CrewMember}).
+ * Something that happened to a crew member's roster.
  *
- * <p>Implementations hold only the payload. The envelope (actor, occurred_at, correlation, ...)
- * is stored in its own columns and wrapped around the event, see ADR-0002 §4.
- *
- * <p>Sealed, so a {@code switch} over events must handle every type: adding an event type
- * breaks the compile of every projection that does not handle it yet.
+ * <p>Sealed, so the compiler knows every event type. A {@code switch} that forgets one stops
+ * compiling, instead of quietly ignoring it.
  */
 public sealed interface CrewMemberEvent permits DutyAssigned, DutyUnassigned {
 }

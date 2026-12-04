@@ -16,6 +16,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
+import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
+import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
+import com.aleksandarsabev.rosterforge.eventstore.exception.ConcurrencyConflictException;
 
 /**
  * Appends against a real Postgres. Not @Transactional on purpose: append must commit or roll

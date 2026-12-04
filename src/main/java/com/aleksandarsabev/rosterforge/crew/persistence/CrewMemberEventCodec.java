@@ -1,25 +1,27 @@
-package com.aleksandarsabev.rosterforge.crew.event;
+package com.aleksandarsabev.rosterforge.crew.persistence;
 
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
+import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
+import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
+
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Converts crew-member events to and from their stored form: an {@code event_type} name plus a
- * JSON payload.
+ * Turns crew events into a type name plus JSON for saving, and back again.
  *
- * <p>The type names are declared here, in one table, and never derived from class names
- * (ADR-0002 §1). When reading, the class is chosen from the {@code event_type} column via this
- * table; the JSON itself never decides which class gets created.
- *
- * <p>It uses its own {@link JsonMapper} rather than Spring's, so changing the application's
- * JSON settings can never change how events are stored.
+ * <p>The type names live in one table here, not in class names, so renaming a class doesn't
+ * break saved events. When reading, that table picks the class, never the JSON itself. Turning
+ * an event into its saved payload is {@link CrewMemberEventMapper}'s job. It has its own
+ * {@link JsonMapper}, so changing Spring's JSON settings can't change saved events.
  */
 public final class CrewMemberEventCodec {
 
-    /** Every stored type name. Entries may be added, never changed or removed. */
+    /** Every saved type name. You can add entries, but never change or remove one. */
     private static final Map<Class<? extends CrewMemberEvent>, String> TYPE_NAMES = Map.of(
             DutyAssigned.class, "DutyAssigned",
             DutyUnassigned.class, "DutyUnassigned");
@@ -36,7 +38,6 @@ public final class CrewMemberEventCodec {
         return TYPE_NAMES.keySet();
     }
 
-    /** The name stored in {@code event_type} for this event. */
     public String typeName(CrewMemberEvent event) {
         String name = TYPE_NAMES.get(event.getClass());
         if (name == null) {
@@ -45,24 +46,21 @@ public final class CrewMemberEventCodec {
         return name;
     }
 
-    /** The JSON stored in {@code payload} for this event. */
     public String toPayload(CrewMemberEvent event) {
-        return mapper.writeValueAsString(event);
+        return mapper.writeValueAsString(CrewMemberEventMapper.INSTANCE.toPayload(event));
     }
 
     /**
-     * Rebuilds a stored event.
+     * Rebuilds a saved event from its type name and JSON. The event id is only there to make
+     * the error message point at the right row.
      *
-     * @param eventId   the row's {@code id}, used only to make errors traceable
-     * @param eventType the row's {@code event_type}
-     * @param payload   the row's {@code payload}
-     * @throws UnknownEventTypeException if no Java type is registered for {@code eventType}
+     * @throws UnknownEventTypeException if the type name isn't in the table
      */
     public CrewMemberEvent fromStored(long eventId, String eventType, String payload) {
         Class<? extends CrewMemberEvent> type = TYPES.get(eventType);
         if (type == null) {
             throw new UnknownEventTypeException(eventType, eventId);
         }
-        return mapper.readValue(payload, type);
+        return CrewMemberEventMapper.INSTANCE.toEvent(type, mapper.readValue(payload, DutyPayload.class));
     }
 }

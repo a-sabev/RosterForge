@@ -1,8 +1,8 @@
-package com.aleksandarsabev.rosterforge.crew.event;
+package com.aleksandarsabev.rosterforge.crew.persistence.exception;
 
 /**
- * A stored event has an {@code event_type} no Java type is registered for. Reading must stop:
- * skipping the row or substituting a default would rebuild the wrong state without warning.
+ * A saved event has a type name this code doesn't know. Loading stops here: skipping the event
+ * would quietly rebuild the wrong roster.
  */
 public class UnknownEventTypeException extends RuntimeException {
 
