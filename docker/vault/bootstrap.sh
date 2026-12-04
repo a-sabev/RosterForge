@@ -9,11 +9,19 @@ ROLE=rosterforge-app
 
 vault_status() { vault status -format=json 2>/dev/null || true; }
 
+# Wait until Vault answers. Until then vault_status prints nothing, which would look like
+# "not initialized" and make the step below try to initialize again. `vault status` exits
+# 0 when unsealed, 2 when sealed, and 1 when it can't get an answer.
+until vault status > /dev/null 2>&1 || [ $? -eq 2 ]; do sleep 1; done
+
 # --- Initialize (first start on this machine only) -------------------------------------
 if ! vault_status | grep -q '"initialized": true'; then
   echo "vault-bootstrap: initializing Vault"
   umask 077
-  vault operator init -key-shares=1 -key-threshold=1 > "$KEYS"
+  # Write to a temp file and move it only on success: `> "$KEYS"` would empty the existing
+  # keys file even when init fails, and without the keys Vault can never be unsealed.
+  vault operator init -key-shares=1 -key-threshold=1 > "$KEYS.tmp"
+  mv "$KEYS.tmp" "$KEYS"
 elif [ ! -s "$KEYS" ]; then
   echo "vault-bootstrap: Vault is initialized but its keys are missing from the vault-keys" >&2
   echo "volume, so it can never be unsealed. Reset the stack with 'down -v'." >&2
