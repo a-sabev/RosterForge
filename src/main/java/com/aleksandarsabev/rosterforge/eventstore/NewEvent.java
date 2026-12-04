@@ -3,11 +3,8 @@ package com.aleksandarsabev.rosterforge.eventstore;
 import java.util.Objects;
 
 /**
- * An event ready to be stored, already converted by its aggregate's codec. The store knows no
- * aggregate's event types; it only stores the declared type name and the JSON payload.
- *
- * @param eventType the declared type name, e.g. {@code DutyAssigned}
- * @param payload   the event's JSON
+ * An event ready to be saved: its type name and its JSON. Each aggregate converts its own
+ * events into this, so the store never needs to know what a duty or a swap is.
  */
 public record NewEvent(String eventType, String payload) {
 

@@ -26,12 +26,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
+import com.aleksandarsabev.rosterforge.eventstore.exception.ConcurrencyConflictException;
 
 /**
- * Spec EC-2: two appends racing at the same expected version, exactly one wins. Each repetition
- * releases two threads at the same instant through a latch; repeating makes a missed collision
- * visible. Must never be @Transactional: each thread needs its own committed transaction.
- * If this is ever flaky, it is a real bug, not test noise.
+ * Two appends race for the same version and exactly one may win. A latch releases both threads
+ * at once, and 50 rounds make a missed collision show up. Don't make this @Transactional: each
+ * thread needs its own real transaction. If it's ever flaky, that's a real bug, not noise.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

@@ -1,13 +1,19 @@
-package com.aleksandarsabev.rosterforge.crew.event;
+package com.aleksandarsabev.rosterforge.crew.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
+import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
+import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
+import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
+import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
 
 import tools.jackson.core.JacksonException;
 
@@ -87,10 +93,35 @@ class CrewMemberEventCodecTests {
                 .isInstanceOf(JacksonException.class);
     }
 
+    /** Fails as soon as a duty kind or role is added to its enum without a saved code. */
     @Test
-    void enumCodesAreUnique() {
-        assertThat(Arrays.stream(DutyKind.values()).map(DutyKind::code)).doesNotHaveDuplicates();
-        assertThat(Arrays.stream(DutyRole.values()).map(DutyRole::code)).doesNotHaveDuplicates();
+    void everyDutyKindAndRoleHasOneUniqueCode() {
+        assertThat(CrewMemberEventMapper.kindCodes()).containsOnlyKeys(DutyKind.values());
+        assertThat(CrewMemberEventMapper.kindCodes().values()).doesNotHaveDuplicates();
+        assertThat(CrewMemberEventMapper.roleCodes()).containsOnlyKeys(DutyRole.values());
+        assertThat(CrewMemberEventMapper.roleCodes().values()).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void everyDutyKindAndRoleSurvivesARoundTrip() {
+        for (DutyKind kind : DutyKind.values()) {
+            for (DutyRole role : DutyRole.values()) {
+                CrewMemberEvent event = new DutyAssigned(DUTY, kind, START, END, role);
+                assertThat(roundTrip(event)).isEqualTo(event);
+            }
+        }
+    }
+
+    @Test
+    void anUnknownStoredCodeFailsLoudly() {
+        String unknownRole = """
+                {"dutyId":"7d1e4c2a-0000-4000-8000-000000000001","kind":"FLIGHT",
+                 "start":"2026-12-10T04:00:00Z","end":"2026-12-10T09:30:00Z","role":"PILOT"}
+                """;
+
+        assertThatThrownBy(() -> codec.fromStored(1, "DutyAssigned", unknownRole))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unknown duty role code 'PILOT'");
     }
 
     private CrewMemberEvent roundTrip(CrewMemberEvent event) {
