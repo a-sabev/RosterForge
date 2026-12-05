@@ -32,8 +32,33 @@ class EventStoreMigrationTests {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4");
+        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
+    }
+
+    /** ADR-0003: the relay streams inserts into the event table, and nothing else. */
+    @Test
+    void theEventTableIsPublishedForChangeDataCapture() {
+        List<String> tables = jdbc.queryForList(
+                "SELECT schemaname || '.' || tablename FROM pg_publication_tables WHERE pubname = 'rosterforge_events'",
+                String.class);
+        Map<String, Object> publishes = jdbc.queryForMap(
+                "SELECT pubinsert, pubupdate, pubdelete, pubtruncate FROM pg_publication WHERE pubname = 'rosterforge_events'");
+
+        assertThat(tables).containsExactly("event_store.events");
+        assertThat(publishes).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "pubinsert", true, "pubupdate", false, "pubdelete", false, "pubtruncate", false));
+    }
+
+    /** INF-3: the relay's role can read the event table, and can't change it. */
+    @Test
+    void theRelayRoleCanOnlyReadTheEventTable() {
+        Map<String, Object> rights = jdbc.queryForMap("""
+                SELECT has_table_privilege('debezium', 'event_store.events', 'SELECT') AS can_select,
+                       has_table_privilege('debezium', 'event_store.events', 'INSERT, UPDATE, DELETE, TRUNCATE') AS can_write
+                """);
+
+        assertThat(rights).containsExactlyInAnyOrderEntriesOf(Map.of("can_select", true, "can_write", false));
     }
 
     @Test

@@ -25,6 +25,10 @@ services:
   postgres:
     image: docker.io/library/postgres:16
     container_name: rosterforge-postgres
+    # wal_level=logical lets Debezium read committed changes from the WAL (ADR-0003).
+    # max_slot_wal_keep_size caps the WAL a stalled replication slot can hold back: past it,
+    # Postgres drops the slot's claim instead of filling the disk. See docker/README.md.
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"]
     depends_on:
       secrets-init:
         condition: service_completed_successfully
@@ -104,6 +108,8 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # The default heap is 1 GB; plenty less is enough at local volumes.
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
       interval: 10s
@@ -124,6 +130,8 @@ services:
         condition: service_healthy
       vault-bootstrap:
         condition: service_completed_successfully
+      debezium-role: # migration V5 grants to this role
+        condition: service_completed_successfully
     environment:
       ROSTERFORGE_SECRETS_DIR: /run/secrets/rosterforge/
       # Override the localhost addresses in application.properties with compose service names.
@@ -142,9 +150,61 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # One-shot: creates the Postgres role Debezium logs in with, and its per-machine password.
+  # What the role may read is granted by migration V5. See ADR-0003.
+  debezium-role:
+    image: docker.io/library/postgres:16 # only used for psql
+    container_name: rosterforge-debezium-role
+    entrypoint: ["/bin/sh", "/scripts/create-role.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./debezium/create-role.sh:/scripts/create-role.sh:ro
+      - postgres-secrets:/run/secrets/postgres:ro
+      - debezium-secrets:/out
+    restart: "no"
+
+  # Kafka Connect with the Debezium connectors: streams event_store.events from the WAL into
+  # Kafka (ADR-0003). Its REST API takes connector configs; its own config, offsets and status
+  # live in Kafka topics.
+  connect:
+    image: quay.io/debezium/connect:3.4
+    container_name: rosterforge-connect
+    depends_on:
+      kafka:
+        condition: service_healthy
+      debezium-role:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      HEAP_OPTS: "-Xms256m -Xmx512m"
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: rosterforge-connect
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      # Lets a connector config say ${dir:/path:file} instead of holding the password.
+      CONNECT_CONFIG_PROVIDERS: dir
+      CONNECT_CONFIG_PROVIDERS_DIR_CLASS: org.apache.kafka.common.config.provider.DirectoryConfigProvider
+    volumes:
+      - debezium-secrets:/run/secrets/debezium:ro
+    healthcheck:
+      # The REST API answers early; /connectors only succeeds once Connect accepts connectors.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/connectors > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+
 volumes:
   pgdata:
   postgres-secrets:
   vault-data:
   vault-keys:
   app-secrets:
+  debezium-secrets:

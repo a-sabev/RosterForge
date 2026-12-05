@@ -5,8 +5,9 @@ projects on this machine) and bound to `127.0.0.1` only:
 
 | Service  | Port | Notes                                                 |
 |----------|------|-------------------------------------------------------|
-| Postgres | 5434 | Event store + read-model projections                  |
+| Postgres | 5434 | Event store + views                                   |
 | Kafka    | 9094 | Event backbone                                        |
+| Connect  | 8083 | Kafka Connect + Debezium, REST API (see CDC below)    |
 | Vault    | 8200 | Server mode, persistent Raft storage                  |
 | App      | 8080 | Only with `--profile app` (override with `APP_PORT`)  |
 
@@ -41,6 +42,11 @@ Run the same command again after a reboot. Vault always restarts sealed, and `up
 4. It then writes the app's AppRole `role-id`/`secret-id` to the `app-secrets` volume (for
    the container) and to `docker/.secrets/` (for IDE runs, gitignored). The app loads them
    through `configtree`, logs in to Vault, and reads its datasource credentials from there.
+5. `debezium-role` creates (or updates) the `debezium` Postgres role, with a password
+   generated on the first start into the `debezium-secrets` volume. It runs before the app,
+   because migration V5 grants this role read access to the event table.
+6. `connect` starts Kafka Connect once Kafka is healthy. It reports healthy when it can
+   accept connectors.
 
 ## How Vault unseals and the app gets its secrets
 
@@ -122,6 +128,69 @@ It's not on the Windows drive or in the repo. Only `vault-bootstrap` mounts it, 
 once, at init, so if `init.txt` is lost while `vault-data` still exists, Vault can never be
 unsealed again.
 
+## Change data capture (Debezium)
+
+`connect` runs Kafka Connect with the Debezium connectors. It reads committed inserts into
+`event_store.events` from the Postgres write-ahead log and publishes them to Kafka, so the
+app itself never sends events (ADR-0003). Registering the connector is TICKET-018; until
+then Connect runs idle.
+
+What makes it work:
+
+| Piece | Where |
+|---|---|
+| `wal_level=logical`, so the WAL can be decoded into row changes | `postgres` command in `compose.yaml` |
+| The `debezium` role: login + replication, no superuser, owns nothing | `debezium/create-role.sh` |
+| The publication `rosterforge_events` (inserts into the event table only) and `SELECT` on it | migration `V5__publish_events_for_cdc.sql` |
+| The role's password, generated per machine, read by Connect through a config provider | `debezium-secrets` volume |
+
+### Replication slot lag
+
+Debezium reads through a replication slot: Postgres's bookmark of how far Debezium has
+confirmed. Postgres keeps every WAL file after that bookmark, even while Connect is down.
+To see how far behind the slot is (connect as `postgres`, or as `rosterforge` in pgAdmin):
+
+```sql
+SELECT slot_name, active, wal_status,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)) AS behind,
+       pg_size_pretty(safe_wal_size) AS until_lost
+FROM pg_replication_slots;
+```
+
+`max_slot_wal_keep_size=1GB` caps what a stalled slot can hold back. Past it, Postgres marks
+the slot `lost` and frees the WAL rather than filling the disk. Postgres stays healthy, but
+Connect fails on its next start: drop the slot, re-register the connector, and let it send
+every event again. View updaters skip what they already applied (ADR-0003). At about 1 KB of
+WAL per event, 1 GB is days of a stopped Connect locally.
+
+### Removing CDC safely
+
+A logical slot lives inside Postgres and survives Connect being removed. Postgres refuses to
+start with `wal_level` below `logical` while one exists, and an orphaned slot keeps WAL until
+the cap. In this order:
+
+1. `curl -X DELETE http://127.0.0.1:8083/connectors/<name>`
+2. `SELECT pg_drop_replication_slot('<slot name>');` as `postgres`
+3. Only then remove `connect`, or lower `wal_level`.
+
+`down -v` (see Resetting) removes everything at once, slot included.
+
+### Memory
+
+Measured with the whole infra running (`podman stats --no-stream`):
+
+| Container | Memory |
+|---|---|
+| Kafka (heap capped at 512 MB) | ~340 MB |
+| Connect (heap capped at 512 MB) | ~610 MB |
+| Vault | ~55 MB |
+| Postgres | ~30 MB |
+| **Total** | **~1 GB**, plus ~300–500 MB for the app container |
+
+On Windows, Podman's machine runs on WSL, which does not enforce the machine's memory
+setting: containers share the host's memory. To cap WSL as a whole, set `memory=` in
+`%UserProfile%\.wslconfig`.
+
 ## Security model
 
 What this setup guarantees:
@@ -129,6 +198,8 @@ What this setup guarantees:
   own secrets.
 - The app authenticates with a least-privilege AppRole that can read only
   `secret/rosterforge/*`, and it connects to Postgres as a non-superuser role.
+- Debezium connects as its own role, which can stream changes and read the event table,
+  nothing else. Its password reaches Connect through a file, never in a connector config.
 - Secrets never pass through command-line arguments, so they don't show up in
   `docker inspect` or `ps`.
 - Nothing is reachable from the local network.
@@ -145,6 +216,8 @@ Known gaps, and what production would use instead:
 | The AppRole `secret-id` never expires, so IDE runs survive restarts | Short-lived, response-wrapped secret-ids delivered by the platform |
 | A static Postgres password, generated per machine | Dynamic per-lease credentials from Vault's database secrets engine |
 | Kafka uses PLAINTEXT with no authentication | SASL/SCRAM or mTLS, plus ACLs |
+| Kafka Connect's REST API has no authentication (reachable on localhost only) | Authenticated REST API, or no external access at all |
+| Debezium's Postgres password is a static file, generated per machine | Read from Vault through a Vault config provider |
 
 ## Resetting
 

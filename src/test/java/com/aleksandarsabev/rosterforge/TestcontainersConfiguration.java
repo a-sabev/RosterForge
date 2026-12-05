@@ -21,7 +21,9 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     PostgreSQLContainer<?> postgresContainer() {
-        return new PostgreSQLContainer<>(DockerImageName.parse("postgres:16"));
+        // The debezium role is created outside migrations (V5 grants to it), as in compose.
+        return new PostgreSQLContainer<>(DockerImageName.parse("postgres:16"))
+                .withInitScript("db/test-roles.sql");
     }
 
 }
