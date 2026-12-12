@@ -4,3 +4,4 @@
 *.sh text eol=lf
 *.hcl text eol=lf
 Dockerfile text eol=lf
+*.env text eol=lf
