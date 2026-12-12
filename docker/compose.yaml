@@ -112,6 +112,10 @@ services:
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
       # Topics are created only by kafka-topics, never on first write.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Without this, data goes to /tmp inside the container and is lost when it's recreated.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
       interval: 10s
@@ -230,3 +234,4 @@ volumes:
   vault-keys:
   app-secrets:
   debezium-secrets:
+  kafka-data:

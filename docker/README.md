@@ -152,6 +152,9 @@ topic that doesn't exist fails, instead of silently creating it with one partiti
 Each topic's settings live only in its file, `kafka/topics/<name>.env`. Replication is the
 one difference from production: a single local broker can hold only one copy.
 
+Kafka keeps its data, including Connect's internal topics, in the `kafka-data` volume, so
+topics survive the container being recreated. Only `down -v` removes them.
+
 A new topic is a new file in `kafka/topics/`. To change a checked setting on purpose, the
 topic has to be migrated (a planned change, not a config edit); locally, `down -v` and start
 again is enough.
