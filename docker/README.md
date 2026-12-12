@@ -11,6 +11,16 @@ projects on this machine) and bound to `127.0.0.1` only:
 | Vault    | 8200 | Server mode, persistent Raft storage                  |
 | App      | 8080 | Only with `--profile app` (override with `APP_PORT`)  |
 
+## Configuration
+
+`compose.yaml` only says what runs and how services connect: images, ports, volumes, start
+order. Each service's configuration is in its own file, `env/<service>.env`, passed to the
+container as environment variables. In a deployed setup, this is the part each environment
+supplies (for example from a GitOps repository).
+
+These files hold no secrets. Passwords are generated per machine into volumes, and the app
+reads its credentials from Vault (see below).
+
 ## New machine
 
 Needs Git and a container runtime: Docker, or Podman with `docker-compose` (use
