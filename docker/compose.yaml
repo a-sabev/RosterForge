@@ -110,11 +110,33 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       # The default heap is 1 GB; plenty less is enough at local volumes.
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      # Topics are created only by kafka-topics, never on first write.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Without this, data goes to /tmp inside the container and is lost when it's recreated.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
       interval: 10s
       timeout: 10s
       retries: 10
+
+  # One-shot: creates and checks the topics in kafka/topics/. See README.md.
+  kafka-topics:
+    image: docker.io/apache/kafka:4.0.0
+    container_name: rosterforge-kafka-topics
+    entrypoint: ["/bin/sh", "/scripts/create-topics.sh"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      TOPICS_DIR: /topics
+    volumes:
+      - ./kafka/create-topics.sh:/scripts/create-topics.sh:ro
+      - ./kafka/topics:/topics:ro
+    restart: "no"
 
   app:
     profiles: ["app"]
@@ -131,6 +153,8 @@ services:
       vault-bootstrap:
         condition: service_completed_successfully
       debezium-role: # migration V5 grants to this role
+        condition: service_completed_successfully
+      kafka-topics:
         condition: service_completed_successfully
     environment:
       ROSTERFORGE_SECRETS_DIR: /run/secrets/rosterforge/
@@ -176,6 +200,8 @@ services:
         condition: service_healthy
       debezium-role:
         condition: service_completed_successfully
+      kafka-topics:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8083:8083"
     environment:
@@ -208,3 +234,4 @@ volumes:
   vault-keys:
   app-secrets:
   debezium-secrets:
+  kafka-data:

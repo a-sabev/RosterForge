@@ -45,8 +45,10 @@ Run the same command again after a reboot. Vault always restarts sealed, and `up
 5. `debezium-role` creates (or updates) the `debezium` Postgres role, with a password
    generated on the first start into the `debezium-secrets` volume. It runs before the app,
    because migration V5 grants this role read access to the event table.
-6. `connect` starts Kafka Connect once Kafka is healthy. It reports healthy when it can
-   accept connectors.
+6. `kafka-topics` creates the topics described in `kafka/topics/` and checks existing ones
+   (see Kafka topics below).
+7. `connect` starts Kafka Connect once Kafka is healthy and the topics exist. It reports
+   healthy when it can accept connectors.
 
 ## How Vault unseals and the app gets its secrets
 
@@ -127,6 +129,35 @@ It's not on the Windows drive or in the repo. Only `vault-bootstrap` mounts it, 
 `down -v`, `podman volume rm`, or `podman machine rm`/`reset`. Vault shows the key only
 once, at init, so if `init.txt` is lost while `vault-data` still exists, Vault can never be
 unsealed again.
+
+## Kafka topics
+
+Kafka doesn't create topics on its own here (`auto.create.topics.enable=false`): writing to a
+topic that doesn't exist fails, instead of silently creating it with one partition.
+`kafka-topics` runs `kafka/create-topics.sh` on every start, for each file in `kafka/topics/`:
+
+- A missing topic is created with the file's settings.
+- An existing topic is **checked**: if its partition count, replication factor or
+  `cleanup.policy` differ from the file, the script stops with an error, and Connect and the
+  app don't start. These are never changed automatically: raising the partition count breaks
+  per-crew-member order, and a topic that was ever compacted has already lost history
+  (ADR-0003).
+- `retention.ms` and `min.insync.replicas` are safe to change, so they are reapplied every
+  time.
+
+| Topic | Partitions | Cleanup | Retention | Replication / min in-sync |
+|---|---|---|---|---|
+| `rosterforge.CrewMember.events` | 6 | `delete` | 7 days | 1 / 1 here, **3 / 2 in production** |
+
+Each topic's settings live only in its file, `kafka/topics/<name>.env`. Replication is the
+one difference from production: a single local broker can hold only one copy.
+
+Kafka keeps its data, including Connect's internal topics, in the `kafka-data` volume, so
+topics survive the container being recreated. Only `down -v` removes them.
+
+A new topic is a new file in `kafka/topics/`. To change a checked setting on purpose, the
+topic has to be migrated (a planned change, not a config edit); locally, `down -v` and start
+again is enough.
 
 ## Change data capture (Debezium)
 
