@@ -32,11 +32,11 @@ class EventStoreMigrationTests {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5");
+        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
     }
 
-    /** ADR-0003: the relay streams inserts into the event table, and nothing else. */
+    /** ADR-0003: the relay streams inserts into the event table, plus its own heartbeat (V6). */
     @Test
     void theEventTableIsPublishedForChangeDataCapture() {
         List<String> tables = jdbc.queryForList(
@@ -45,7 +45,7 @@ class EventStoreMigrationTests {
         Map<String, Object> publishes = jdbc.queryForMap(
                 "SELECT pubinsert, pubupdate, pubdelete, pubtruncate FROM pg_publication WHERE pubname = 'rosterforge_events'");
 
-        assertThat(tables).containsExactly("event_store.events");
+        assertThat(tables).containsExactlyInAnyOrder("event_store.events", "event_store.relay_heartbeat");
         assertThat(publishes).containsExactlyInAnyOrderEntriesOf(Map.of(
                 "pubinsert", true, "pubupdate", false, "pubdelete", false, "pubtruncate", false));
     }
@@ -59,6 +59,18 @@ class EventStoreMigrationTests {
                 """);
 
         assertThat(rights).containsExactlyInAnyOrderEntriesOf(Map.of("can_select", true, "can_write", false));
+    }
+
+    /** The only table the relay writes is its heartbeat, and only by replacing the row. */
+    @Test
+    void theRelayRoleWritesOnlyItsHeartbeat() {
+        Map<String, Object> rights = jdbc.queryForMap("""
+                SELECT has_table_privilege('debezium', 'event_store.relay_heartbeat', 'INSERT') AS can_insert,
+                       has_table_privilege('debezium', 'event_store.relay_heartbeat', 'DELETE') AS can_delete,
+                       has_table_privilege('debezium', 'event_store.relay_heartbeat', 'UPDATE, TRUNCATE') AS can_change
+                """);
+
+        assertThat(rights).containsExactlyInAnyOrderEntriesOf(Map.of("can_insert", true, "can_delete", true, "can_change", false));
     }
 
     @Test

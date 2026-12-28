@@ -57,8 +57,8 @@ Run the same command again after a reboot. Vault always restarts sealed, and `up
    because migration V5 grants this role read access to the event table.
 6. `kafka-topics` creates the topics described in `kafka/topics/` and checks existing ones
    (see Kafka topics below).
-7. `connect` starts Kafka Connect once Kafka is healthy and the topics exist. It reports
-   healthy when it can accept connectors.
+7. `connect` starts Kafka Connect once Kafka is healthy and the topics exist, then registers
+   the connectors in `debezium/connectors/`. It reports healthy once the connector's task runs.
 
 ## How Vault unseals and the app gets its secrets
 
@@ -173,8 +173,7 @@ again is enough.
 
 `connect` runs Kafka Connect with the Debezium connectors. It reads committed inserts into
 `event_store.events` from the Postgres write-ahead log and publishes them to Kafka, so the
-app itself never sends events (ADR-0003). Registering the connector is TICKET-018; until
-then Connect runs idle.
+app itself never sends events (ADR-0003).
 
 What makes it work:
 
@@ -184,6 +183,42 @@ What makes it work:
 | The `debezium` role: login + replication, no superuser, owns nothing | `debezium/create-role.sh` |
 | The publication `rosterforge_events` (inserts into the event table only) and `SELECT` on it | migration `V5__publish_events_for_cdc.sql` |
 | The role's password, generated per machine, read by Connect through a config provider | `debezium-secrets` volume |
+| The heartbeat table the relay writes, also in the publication | migration `V6__relay_heartbeat.sql` |
+| The connector config | `debezium/connectors/rosterforge-events.json` |
+| Registering the connectors on start | `debezium/start-connect.sh` |
+
+### The connector
+
+- **Registration.** `start-connect.sh` starts Connect, then sends every file in
+  `debezium/connectors/` with `PUT /connectors/<file name>/config`. PUT creates the connector
+  or replaces its config, so restarts never duplicate it, and editing the file plus a restart
+  of `connect` applies the change. Removing a file does not remove the connector: delete it
+  through the REST API too. Every 30 s the script restarts a failed connector, for example
+  when Connect came up before the app had run migration V5.
+- **Snapshot.** `snapshot.mode=initial`: on its very first start (no saved offsets) the
+  connector publishes every stored event, then streams new commits. The snapshot reads the
+  table without a guaranteed order; view updaters handle that through their version check
+  and gap fill (ADR-0003). It runs again only if Connect's offsets are lost, for example
+  after `down -v`, and then republishes everything, which view updaters skip.
+- **Routing.** The outbox router sends each event to `rosterforge.<aggregate_type>.events`,
+  key = aggregate id, value = payload. The envelope goes into headers, as text: `id`,
+  `eventType`, `version`, `occurredAt`, `createdAt`, `actorType`, `actorId`, `actorRole`,
+  `correlationId`, `causationId` (empty when absent).
+- **Delay (RS-5).** The record's timestamp minus its `createdAt` header is the time from
+  storing to publishing. `createdAt` is when the storing transaction started, so a long
+  transaction shows up as delay, and the two clocks are Postgres's and Connect's.
+
+### Heartbeats
+
+Postgres sends the relay only changes to published tables. While other tables are written
+(view rebuilds, maintenance) and no event is, the relay has no newer position to confirm,
+so the slot holds all of that WAL, up to the cap below. Every 10 s (`heartbeat.interval.ms`)
+the connector therefore replaces the single row in `event_store.relay_heartbeat`. That insert
+reaches the relay like an event, so it can confirm past everything before it. The connector
+drops these records, so they never reach a topic. Connect saves its offsets every 10 s
+(`OFFSET_FLUSH_INTERVAL_MS` in `env/connect.env`) and the slot follows the saved offsets, so
+with no events the slot catches up within about 20 s. Debezium also writes a heartbeat record
+to `__debezium-heartbeat.rosterforge` (1 hour retention).
 
 ### Replication slot lag
 
@@ -239,8 +274,8 @@ What this setup guarantees:
   own secrets.
 - The app authenticates with a least-privilege AppRole that can read only
   `secret/rosterforge/*`, and it connects to Postgres as a non-superuser role.
-- Debezium connects as its own role, which can stream changes and read the event table,
-  nothing else. Its password reaches Connect through a file, never in a connector config.
+- Debezium connects as its own role, which can stream changes and read the event table, and
+  write only its own heartbeat table. Its password reaches Connect through a file, never in a connector config.
 - Secrets never pass through command-line arguments, so they don't show up in
   `docker inspect` or `ps`.
 - Nothing is reachable from the local network.

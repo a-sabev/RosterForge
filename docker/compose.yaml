@@ -157,12 +157,12 @@ services:
       - debezium-secrets:/out
     restart: "no"
 
-  # Kafka Connect with the Debezium connectors: streams event_store.events from the WAL into
-  # Kafka (ADR-0003). Its REST API takes connector configs; its own config, offsets and status
-  # live in Kafka topics.
+  # Kafka Connect with Debezium: streams event_store.events from the WAL into Kafka (ADR-0003).
+  # start-connect.sh registers the connectors in debezium/connectors/. See README.md.
   connect:
     image: quay.io/debezium/connect:3.4
     container_name: rosterforge-connect
+    entrypoint: ["/bin/bash", "/scripts/start-connect.sh"]
     depends_on:
       kafka:
         condition: service_healthy
@@ -174,10 +174,12 @@ services:
       - "127.0.0.1:8083:8083"
     env_file: env/connect.env
     volumes:
-      - debezium-secrets:/run/secrets/debezium:ro
+      - ./debezium/start-connect.sh:/scripts/start-connect.sh:ro
+      - ./debezium/connectors:/connectors:ro
+      - debezium-secrets:/secrets/debezium:ro
     healthcheck:
-      # The REST API answers early; /connectors only succeeds once Connect accepts connectors.
-      test: ["CMD-SHELL", "curl -fs http://localhost:8083/connectors > /dev/null"]
+      # Healthy once the connector and its task run.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/connectors/rosterforge-events/status | grep -q '\"tasks\":\\[{\"id\":0,\"state\":\"RUNNING\"'"]
       interval: 10s
       timeout: 5s
       start_period: 30s
