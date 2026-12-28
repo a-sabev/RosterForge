@@ -1,0 +1,39 @@
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "plugin.name": "pgoutput",
+  "database.hostname": "postgres",
+  "database.port": "5432",
+  "database.dbname": "rosterforge",
+  "database.user": "debezium",
+  "database.password": "${dir:/secrets/debezium:debezium_password}",
+
+  "topic.prefix": "rosterforge",
+  "table.include.list": "event_store.events,event_store.relay_heartbeat",
+  "publication.name": "rosterforge_events",
+  "publication.autocreate.mode": "disabled",
+  "slot.name": "rosterforge_events",
+  "snapshot.mode": "initial",
+  "heartbeat.interval.ms": "10000",
+  "heartbeat.action.query": "WITH previous AS (DELETE FROM event_store.relay_heartbeat) INSERT INTO event_store.relay_heartbeat VALUES (now())",
+
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter",
+
+  "predicates": "isEventTable,isHeartbeatTable",
+  "predicates.isEventTable.type": "org.apache.kafka.connect.transforms.predicates.TopicNameMatches",
+  "predicates.isEventTable.pattern": "rosterforge\\.event_store\\.events",
+  "predicates.isHeartbeatTable.type": "org.apache.kafka.connect.transforms.predicates.TopicNameMatches",
+  "predicates.isHeartbeatTable.pattern": "rosterforge\\.event_store\\.relay_heartbeat",
+
+  "transforms": "dropHeartbeats,outbox",
+  "transforms.dropHeartbeats.type": "org.apache.kafka.connect.transforms.Filter",
+  "transforms.dropHeartbeats.predicate": "isHeartbeatTable",
+  "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+  "transforms.outbox.predicate": "isEventTable",
+  "transforms.outbox.table.field.event.id": "id",
+  "transforms.outbox.table.field.event.key": "aggregate_id",
+  "transforms.outbox.table.field.event.payload": "payload",
+  "transforms.outbox.route.by.field": "aggregate_type",
+  "transforms.outbox.route.topic.replacement": "rosterforge.${routedByValue}.events",
+  "transforms.outbox.table.fields.additional.placement": "event_type:header:eventType,version:header:version,occurred_at:header:occurredAt,created_at:header:createdAt,actor_type:header:actorType,actor_id:header:actorId,actor_role:header:actorRole,correlation_id:header:correlationId,causation_id:header:causationId"
+}
