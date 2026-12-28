@@ -58,9 +58,21 @@ vault write "auth/approle/role/$ROLE" \
 
 # --- App secrets -----------------------------------------------------------------------
 # @file makes the CLI read the value from disk, so the password never appears in argv.
+# Flyway logs in as the owner; the app's datasource as the event writer (ADR-0004 §5).
+# The view updater, rebuilder and reader credentials are for the connection pools added
+# with the first code that needs them.
+PW=/run/secrets/postgres
 vault kv put secret/rosterforge \
-  spring.datasource.username=rosterforge \
-  spring.datasource.password=@/run/secrets/postgres/app_password > /dev/null
+  spring.flyway.user=rosterforge \
+  spring.flyway.password=@$PW/app_password \
+  spring.datasource.username=rosterforge_event_writer \
+  spring.datasource.password=@$PW/event_writer_password \
+  rosterforge.datasource.view-updater.username=rosterforge_view_updater \
+  rosterforge.datasource.view-updater.password=@$PW/view_updater_password \
+  rosterforge.datasource.rebuilder.username=rosterforge_rebuilder \
+  rosterforge.datasource.rebuilder.password=@$PW/rebuilder_password \
+  rosterforge.datasource.reader.username=rosterforge_reader \
+  rosterforge.datasource.reader.password=@$PW/reader_password > /dev/null
 
 # --- AppRole credentials for the app ---------------------------------------------------
 # File names are Spring property names: the app imports these with configtree.

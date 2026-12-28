@@ -127,6 +127,8 @@ services:
         condition: service_completed_successfully
       debezium-role: # migration V5 grants to this role
         condition: service_completed_successfully
+      app-roles: # migration V7 grants to these roles
+        condition: service_completed_successfully
       kafka-topics:
         condition: service_completed_successfully
     env_file: env/app.env
@@ -141,6 +143,20 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+
+  # One-shot: creates the Postgres roles the app logs in with (event writer, view updater,
+  # rebuilder, reader). What each may do is granted by migration V7. See ADR-0004.
+  app-roles:
+    image: docker.io/library/postgres:16 # only used for psql
+    container_name: rosterforge-app-roles
+    entrypoint: ["/bin/sh", "/scripts/create-app-roles.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./postgres/create-app-roles.sh:/scripts/create-app-roles.sh:ro
+      - postgres-secrets:/run/secrets/postgres:ro
+    restart: "no"
 
   # One-shot: creates the Postgres role Debezium logs in with, and its per-machine password.
   # What the role may read is granted by migration V5. See ADR-0003.
