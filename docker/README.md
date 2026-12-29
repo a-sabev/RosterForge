@@ -42,22 +42,27 @@ Run the same command again after a reboot. Vault always restarts sealed, and `up
 
 ## What happens on start
 
-1. `secrets-init` generates the Postgres superuser and app passwords. This happens on the
-   first start only, into the `postgres-secrets` volume.
+1. `secrets-init` generates the Postgres passwords (superuser, owner, and one per app role).
+   Each is generated once, into the `postgres-secrets` volume; missing ones are added on the
+   next start.
 2. Postgres initializes, and `postgres/initdb/` creates the `rosterforge` role. It is not
-   a superuser: it owns the `rosterforge` database and has no rights anywhere else.
-3. `vault-bootstrap` initializes Vault on the first start, unseals it on every start, and
+   a superuser: it owns the `rosterforge` database and has no rights anywhere else. Only
+   Flyway logs in as it.
+3. `app-roles` creates (or updates) the roles the running app logs in with: event writer,
+   view updater, rebuilder and reader (see Database roles below). It runs before the app,
+   because migration V7 grants them their rights.
+4. `vault-bootstrap` initializes Vault on the first start, unseals it on every start, and
    (re)applies the `rosterforge-app` policy, the AppRole, and `secret/rosterforge`
-   (the datasource credentials).
-4. It then writes the app's AppRole `role-id`/`secret-id` to the `app-secrets` volume (for
+   (the database credentials).
+5. It then writes the app's AppRole `role-id`/`secret-id` to the `app-secrets` volume (for
    the container) and to `docker/.secrets/` (for IDE runs, gitignored). The app loads them
-   through `configtree`, logs in to Vault, and reads its datasource credentials from there.
-5. `debezium-role` creates (or updates) the `debezium` Postgres role, with a password
+   through `configtree`, logs in to Vault, and reads its database credentials from there.
+6. `debezium-role` creates (or updates) the `debezium` Postgres role, with a password
    generated on the first start into the `debezium-secrets` volume. It runs before the app,
    because migration V5 grants this role read access to the event table.
-6. `kafka-topics` creates the topics described in `kafka/topics/` and checks existing ones
+7. `kafka-topics` creates the topics described in `kafka/topics/` and checks existing ones
    (see Kafka topics below).
-7. `connect` starts Kafka Connect once Kafka is healthy and the topics exist, then registers
+8. `connect` starts Kafka Connect once Kafka is healthy and the topics exist, then registers
    the connectors in `debezium/connectors/`. It reports healthy once the connector's task runs.
 
 ## How Vault unseals and the app gets its secrets
@@ -114,9 +119,12 @@ asks Vault whether it is initialized.
 2. app ── GET /v1/secret/data/rosterforge   X-Vault-Token: <token> ──► vault
          vault checks the token's policy allows this path,
          decrypts the secret with the encryption key in memory
-   app ◄── spring.datasource.username / spring.datasource.password ──
+   app ◄── spring.flyway.user/password        (owner)
+           spring.datasource.username/password (event writer)
+           rosterforge.datasource.*            (view updater, rebuilder, reader) ──
 
-3. app ── username + password ──► postgres (role rosterforge)
+3. app ── Flyway, at startup ──► postgres (role rosterforge, runs the migrations)
+   app ── everything else    ──► postgres (role rosterforge_event_writer)
 ```
 
 The token is permission, not a key. Vault does the decrypting, and only if the policy
@@ -267,13 +275,42 @@ On Windows, Podman's machine runs on WSL, which does not enforce the machine's m
 setting: containers share the host's memory. To cap WSL as a whole, set `memory=` in
 `%UserProfile%\.wslconfig`.
 
+## Database roles
+
+Each part of the app logs in to Postgres as its own role, with only the rights it needs
+(ADR-0004 §5, spec INF-3). Every password is generated per machine by `secrets-init` and
+reaches the app through Vault.
+
+| Role | Used by | May | Created by | Rights from |
+|---|---|---|---|---|
+| `rosterforge` (owner) | Flyway, at startup | Own and change the schema | `postgres/initdb/` | ownership |
+| `rosterforge_event_writer` | The write side (the app's datasource) | Execute `append_events`; read `event_store.events` | `postgres/create-app-roles.sh` | V7 |
+| `rosterforge_view_updater` | View updaters | Read `event_store.events`; insert, update and delete rows in `read_model` | same | V7 |
+| `rosterforge_rebuilder` | Rebuilds | The view updater's rights, plus emptying `read_model` tables | same | V7 |
+| `rosterforge_reader` | Queries | Read `read_model` only | same | V7 |
+| `debezium` | Kafka Connect | Stream changes; read the event table; write its heartbeat table | `debezium/create-role.sh` | V5, V6 |
+
+- **`append_events` is the only write path.** It runs with the owner's rights
+  (`SECURITY DEFINER`, fixed `search_path`), so the event writer needs no write right on
+  the event table, and only the event writer may execute it.
+- **New view tables get their rights automatically.** V7 sets default privileges in
+  `read_model`, so a table a later migration creates there is granted to the view updater,
+  rebuilder and reader without repeating the grants.
+- **One connection pool per role.** The app has the event writer's pool today; the view
+  updater, rebuilder and reader pools come with the first code that uses them. Their
+  credentials are already in Vault.
+- `DatabaseRolesTests` checks what each role can and cannot do.
+
 ## Security model
 
 What this setup guarantees:
 - No secret is in git, in this compose file, or in any image. Each machine generates its
   own secrets.
 - The app authenticates with a least-privilege AppRole that can read only
-  `secret/rosterforge/*`, and it connects to Postgres as a non-superuser role.
+  `secret/rosterforge/*`.
+- Postgres roles follow least privilege (see Database roles). Only Flyway logs in as the
+  owner; the running app writes events only through `append_events`, and no role it uses
+  can change the schema, disable the V3 triggers, or touch the event table directly.
 - Debezium connects as its own role, which can stream changes and read the event table, and
   write only its own heartbeat table. Its password reaches Connect through a file, never in a connector config.
 - Secrets never pass through command-line arguments, so they don't show up in
