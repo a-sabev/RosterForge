@@ -21,7 +21,7 @@ public class CrewMemberHistory {
             "History %s is a '%s' history, not a '" + AGGREGATE_TYPE + "' history (event id %d)";
 
     private final EventStore store;
-    private final CrewMemberEventCodec codec = new CrewMemberEventCodec();
+    private final CrewMemberEventSerializer serializer = new CrewMemberEventSerializer();
 
     public CrewMemberHistory(EventStore store) {
         this.store = store;
@@ -44,6 +44,6 @@ public class CrewMemberHistory {
             throw new IllegalStateException(WRONG_AGGREGATE_TYPE.formatted(
                     stored.aggregateId(), stored.aggregateType(), stored.id()));
         }
-        return stored.withEvent(codec.fromStored(stored.id(), stored.eventType(), stored.event()));
+        return stored.withEvent(serializer.fromStored(stored.id(), stored.eventType(), stored.event()));
     }
 }

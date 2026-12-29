@@ -3,20 +3,14 @@ package com.aleksandarsabev.rosterforge.crew.persistence;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
-import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
-import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
 
 /**
- * Translates crew events to the payload that gets saved, and back. The saved codes for duty
- * kinds and roles live here, not in the enums, so renaming a constant can't change saved data.
- * A saved code must never change.
+ * The codes saved for duty kinds and roles, and back. They live here, not in the enums, so
+ * renaming a constant can't change saved data. A saved code must never change.
  */
-final class CrewMemberEventMapper {
-
-    static final CrewMemberEventMapper INSTANCE = new CrewMemberEventMapper();
+class DutyCodes {
 
     private static final Map<DutyKind, String> KIND_CODES = Map.of(
             DutyKind.FLIGHT, "FLIGHT",
@@ -33,30 +27,21 @@ final class CrewMemberEventMapper {
 
     private static final String NO_CODE = "No saved code for %s";
     private static final String UNKNOWN_CODE = "Unknown %s code '%s'";
-    private static final String NO_MAPPING = "No mapping for event type %s";
 
-    private CrewMemberEventMapper() {
+    String code(DutyKind kind) {
+        return code(KIND_CODES, kind);
     }
 
-    DutyPayload toPayload(CrewMemberEvent event) {
-        return switch (event) {
-            case DutyAssigned a -> new DutyPayload(
-                    a.dutyId(), code(KIND_CODES, a.kind()), a.start(), a.end(), code(ROLE_CODES, a.role()));
-            case DutyUnassigned u -> new DutyPayload(
-                    u.dutyId(), code(KIND_CODES, u.kind()), u.start(), u.end(), code(ROLE_CODES, u.role()));
-        };
+    String code(DutyRole role) {
+        return code(ROLE_CODES, role);
     }
 
-    CrewMemberEvent toEvent(Class<? extends CrewMemberEvent> type, DutyPayload p) {
-        DutyKind kind = value(KINDS, p.kind(), "duty kind");
-        DutyRole role = value(ROLES, p.role(), "duty role");
-        if (type == DutyAssigned.class) {
-            return new DutyAssigned(p.dutyId(), kind, p.start(), p.end(), role);
-        }
-        if (type == DutyUnassigned.class) {
-            return new DutyUnassigned(p.dutyId(), kind, p.start(), p.end(), role);
-        }
-        throw new IllegalStateException(NO_MAPPING.formatted(type.getName()));
+    DutyKind kind(String code) {
+        return value(KINDS, code, "duty kind");
+    }
+
+    DutyRole role(String code) {
+        return value(ROLES, code, "duty role");
     }
 
     // Package-private so a test can check every constant has a unique code.

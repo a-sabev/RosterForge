@@ -17,13 +17,13 @@ import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTy
 
 import tools.jackson.core.JacksonException;
 
-class CrewMemberEventCodecTests {
+class CrewMemberEventSerializerTests {
 
     static final UUID DUTY = UUID.fromString("7d1e4c2a-0000-4000-8000-000000000001");
     static final Instant START = Instant.parse("2026-12-10T04:00:00Z");
     static final Instant END = Instant.parse("2026-12-10T09:30:00Z");
 
-    final CrewMemberEventCodec codec = new CrewMemberEventCodec();
+    final CrewMemberEventSerializer serializer = new CrewMemberEventSerializer();
 
     @Test
     void dutyAssignedSurvivesARoundTrip() {
@@ -41,9 +41,9 @@ class CrewMemberEventCodecTests {
 
     @Test
     void storesTheDeclaredTypeNames() {
-        assertThat(codec.typeName(new DutyAssigned(DUTY, DutyKind.FLIGHT, START, END, DutyRole.CAPTAIN)))
+        assertThat(serializer.typeName(new DutyAssigned(DUTY, DutyKind.FLIGHT, START, END, DutyRole.CAPTAIN)))
                 .isEqualTo("DutyAssigned");
-        assertThat(codec.typeName(new DutyUnassigned(DUTY, DutyKind.FLIGHT, START, END, DutyRole.CAPTAIN)))
+        assertThat(serializer.typeName(new DutyUnassigned(DUTY, DutyKind.FLIGHT, START, END, DutyRole.CAPTAIN)))
                 .isEqualTo("DutyUnassigned");
     }
 
@@ -55,21 +55,21 @@ class CrewMemberEventCodecTests {
                  "start":"2026-12-10T04:00:00Z","end":"2026-12-10T09:30:00Z","role":"FIRST_OFFICER"}
                 """;
 
-        assertThat(codec.fromStored(1, "DutyAssigned", stored))
+        assertThat(serializer.fromStored(1, "DutyAssigned", stored))
                 .isEqualTo(new DutyAssigned(DUTY, DutyKind.FLIGHT, START, END, DutyRole.FIRST_OFFICER));
     }
 
-    /** Fails as soon as an event type is added to the sealed interface but not to the codec. */
+    /** Fails as soon as an event type is added to the sealed interface but not to the serializer. */
     @Test
     void everyEventTypeIsRegistered() {
-        assertThat(CrewMemberEventCodec.registeredTypes())
+        assertThat(CrewMemberEventSerializer.registeredTypes())
                 .<Class<?>>map(type -> type)
                 .containsExactlyInAnyOrder(CrewMemberEvent.class.getPermittedSubclasses());
     }
 
     @Test
     void anUnknownTypeFailsLoudly() {
-        assertThatThrownBy(() -> codec.fromStored(4182, "DutyMoved", "{}"))
+        assertThatThrownBy(() -> serializer.fromStored(4182, "DutyMoved", "{}"))
                 .isInstanceOf(UnknownEventTypeException.class)
                 .hasMessageContaining("'DutyMoved'")
                 .hasMessageContaining("event id 4182");
@@ -89,17 +89,17 @@ class CrewMemberEventCodecTests {
                  "start":"2026-12-10T04:00:00Z","end":"2026-12-10T09:30:00Z"}
                 """;
 
-        assertThatThrownBy(() -> codec.fromStored(1, "DutyAssigned", withoutRole))
+        assertThatThrownBy(() -> serializer.fromStored(1, "DutyAssigned", withoutRole))
                 .isInstanceOf(JacksonException.class);
     }
 
     /** Fails as soon as a duty kind or role is added to its enum without a saved code. */
     @Test
     void everyDutyKindAndRoleHasOneUniqueCode() {
-        assertThat(CrewMemberEventMapper.kindCodes()).containsOnlyKeys(DutyKind.values());
-        assertThat(CrewMemberEventMapper.kindCodes().values()).doesNotHaveDuplicates();
-        assertThat(CrewMemberEventMapper.roleCodes()).containsOnlyKeys(DutyRole.values());
-        assertThat(CrewMemberEventMapper.roleCodes().values()).doesNotHaveDuplicates();
+        assertThat(DutyCodes.kindCodes()).containsOnlyKeys(DutyKind.values());
+        assertThat(DutyCodes.kindCodes().values()).doesNotHaveDuplicates();
+        assertThat(DutyCodes.roleCodes()).containsOnlyKeys(DutyRole.values());
+        assertThat(DutyCodes.roleCodes().values()).doesNotHaveDuplicates();
     }
 
     @Test
@@ -119,12 +119,12 @@ class CrewMemberEventCodecTests {
                  "start":"2026-12-10T04:00:00Z","end":"2026-12-10T09:30:00Z","role":"PILOT"}
                 """;
 
-        assertThatThrownBy(() -> codec.fromStored(1, "DutyAssigned", unknownRole))
+        assertThatThrownBy(() -> serializer.fromStored(1, "DutyAssigned", unknownRole))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Unknown duty role code 'PILOT'");
     }
 
     private CrewMemberEvent roundTrip(CrewMemberEvent event) {
-        return codec.fromStored(1, codec.typeName(event), codec.toPayload(event));
+        return serializer.fromStored(1, serializer.typeName(event), serializer.toPayload(event));
     }
 }

@@ -95,7 +95,7 @@ public class EventStore {
                     .param("eventTypes", eventTypes)
                     .param("payloads", payloads)
                     .param("occurredAt", OffsetDateTime.ofInstant(metadata.occurredAt(), ZoneOffset.UTC))
-                    .param("actorType", ActorTypeMapper.INSTANCE.toCode(metadata.actor().type()))
+                    .param("actorType", ActorTypeCodes.INSTANCE.toCode(metadata.actor().type()))
                     .param("actorId", metadata.actor().id())
                     .param("actorRole", metadata.actor().role())
                     .param("correlationId", metadata.correlationId())

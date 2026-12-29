@@ -9,21 +9,20 @@ import com.aleksandarsabev.rosterforge.eventstore.envelope.ActorType;
  * Translates {@link ActorType} to the code saved in the actor_type column, and back. The codes
  * must match the database check on that column, and a saved code must never change.
  */
-final class ActorTypeMapper {
+final class ActorTypeCodes {
 
-    static final ActorTypeMapper INSTANCE = new ActorTypeMapper();
+    static final ActorTypeCodes INSTANCE = new ActorTypeCodes();
 
     private static final Map<ActorType, String> CODES = Map.of(
             ActorType.USER, "USER",
             ActorType.SYSTEM, "SYSTEM");
 
-    private static final Map<String, ActorType> TYPES = CODES.entrySet().stream()
-            .collect(Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
+    private static final Map<String, ActorType> TYPES = inverse(CODES);
 
     private static final String NO_CODE = "No saved code for actor type %s";
     private static final String UNKNOWN_CODE = "Unknown actor type code '%s'";
 
-    private ActorTypeMapper() {
+    private ActorTypeCodes() {
     }
 
     String toCode(ActorType type) {
@@ -40,5 +39,11 @@ final class ActorTypeMapper {
             throw new IllegalArgumentException(UNKNOWN_CODE.formatted(code));
         }
         return type;
+    }
+
+    /** The same table read the other way: from the saved text back to what it stands for. */
+    private static <K> Map<String, K> inverse(Map<K, String> table) {
+        return table.entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
     }
 }

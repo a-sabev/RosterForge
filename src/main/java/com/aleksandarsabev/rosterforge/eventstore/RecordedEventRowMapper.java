@@ -36,7 +36,7 @@ final class RecordedEventRowMapper implements RowMapper<RecordedEvent<String>> {
 
     private static EventMetadata metadata(ResultSet rs) throws SQLException {
         Actor actor = new Actor(
-                ActorTypeMapper.INSTANCE.fromCode(rs.getString("actor_type")),
+                ActorTypeCodes.INSTANCE.fromCode(rs.getString("actor_type")),
                 rs.getString("actor_id"),
                 rs.getString("actor_role"));
         return new EventMetadata(
