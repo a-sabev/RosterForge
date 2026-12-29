@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
 import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventCodec;
-import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 import com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision;
+import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
 @Component
 public class CrewRosterListener {
@@ -31,6 +31,12 @@ public class CrewRosterListener {
         this.updater = updater;
     }
 
+    /**
+     * Consumes one record: reads the key and headers, decodes the payload into an event and
+     * passes it to the updater, which applies it, skips it as a duplicate, or reports a gap or
+     * an already blocked crew member. A failure is not caught here: it goes to the container's
+     * error handler, which retries and blocks the crew member.
+     */
     @KafkaListener(
             topics = "rosterforge.CrewMember.events",   // which topic to read
             groupId = "rosterforge.view.crew-roster")   // who is reading: Kafka keeps this group's position
@@ -47,15 +53,11 @@ public class CrewRosterListener {
         report(result, crewMemberId, version, eventType, record);
     }
 
-    /**
-     * Gaps and blocked crew members are warnings: a person should look at them. Applied events
-     * and duplicates are expected (duplicates come with every restart), so they are debug only.
-     * Failures are not logged here: they propagate to the container's error handler.
-     */
+    /** Logs the outcome based on the returned decision. */
     private static void report(Decision result, UUID crewMemberId, long version, String eventType,
             ConsumerRecord<String, String> record) {
         switch (result) {
-            case APPLY -> log.debug("applied {} v{} of crew member {} ({}-{}@{})",
+            case APPLY -> log.info("applied {} v{} of crew member {} ({}-{}@{})",
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());
             case SKIP_DUPLICATE -> log.debug("skipped duplicate {} v{} of crew member {} ({}-{}@{})",
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());
@@ -65,11 +67,6 @@ public class CrewRosterListener {
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());
         }
     }
-
-    // --- parsing the record ----------------------------------------------------------------
-    // Every problem throws MalformedRecordException naming the record and what is wrong with
-    // it. Nothing here returns a default: a broken record must stop processing, never be read
-    // as something else.
 
     /** The record's key: the crew member's id (the event's aggregate_id). */
     private static UUID crewMemberId(ConsumerRecord<String, String> record) {
