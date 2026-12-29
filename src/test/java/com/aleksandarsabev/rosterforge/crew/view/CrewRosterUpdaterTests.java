@@ -5,6 +5,7 @@ import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decisi
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.REPORT_GAP;
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.SKIP_DUPLICATE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -162,6 +163,25 @@ class CrewRosterUpdaterTests {
         }
         assertThat(roster()).hasSize(1);
         assertThat(progress()).containsEntry("last_applied_version", 1L);
+    }
+
+    /**
+     * The duty row is written first, then saving the progress fails (no createdAt): the
+     * duty row must go too, so the view never holds an effect its progress doesn't record.
+     */
+    @Test
+    void aFailureAfterTheViewChangeRollsBackBoth() {
+        assertThatThrownBy(() -> updater.handle(crew, 1, OCCURRED_AT, null, assigned(duty)))
+                .isInstanceOf(NullPointerException.class);
+
+        assertThat(roster()).isEmpty();
+        assertThat(jdbc.sql("SELECT count(*) FROM read_model.crew_roster_progress WHERE crew_member_id = :crew")
+                .param("crew", crew).query(Long.class).single())
+                .as("even the new progress row is rolled back").isZero();
+
+        // Delivered again with its real values, the event is applied normally.
+        assertThat(handle(1, assigned(duty))).isEqualTo(APPLY);
+        assertThat(roster()).hasSize(1);
     }
 
     // --- helpers ---------------------------------------------------------------------------

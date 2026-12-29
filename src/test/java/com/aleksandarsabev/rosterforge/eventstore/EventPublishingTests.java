@@ -42,6 +42,10 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
+import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
+import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
+import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
+import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
@@ -204,6 +208,34 @@ class EventPublishingTests {
 
         // Same crew member, so same partition: the committed event arrives after anything earlier.
         assertThat(recordsFor(crew, 1)).extracting(ConsumerRecord::value).containsExactly("{\"n\": 1}");
+    }
+
+    /**
+     * TICKET-022 end to end: a duty event stored through the event store reaches the crew
+     * roster view through Debezium, Kafka and the view updater, within the timeout.
+     */
+    @Test
+    void aStoredDutyEventReachesTheCrewRosterView() throws Exception {
+        UUID crew = UUID.randomUUID();
+        UUID duty = UUID.randomUUID();
+        CrewMemberEventSerializer serializer = new CrewMemberEventSerializer();
+        DutyAssigned event = new DutyAssigned(duty, DutyKind.FLIGHT,
+                Instant.parse("2026-12-10T06:00:00Z"), Instant.parse("2026-12-10T09:30:00Z"), DutyRole.CAPTAIN);
+
+        store.append(crew, CREW_MEMBER, ExpectedVersion.NONE,
+                List.of(new NewEvent(serializer.typeName(event), serializer.toPayload(event))),
+                new EventMetadata(Actor.user("planner-1", "CREW_PLANNER"), OCCURRED_AT, UUID.randomUUID(), null));
+
+        long deadline = System.nanoTime() + TIMEOUT.toNanos();
+        List<UUID> duties = List.of();
+        while (duties.isEmpty() && System.nanoTime() < deadline) {
+            duties = jdbc.sql("SELECT duty_id FROM read_model.crew_roster WHERE crew_member_id = :crew")
+                    .param("crew", crew).query(UUID.class).list();
+            if (duties.isEmpty()) {
+                Thread.sleep(500);
+            }
+        }
+        assertThat(duties).as("crew roster of %s within %s", crew, TIMEOUT).containsExactly(duty);
     }
 
     @Test
