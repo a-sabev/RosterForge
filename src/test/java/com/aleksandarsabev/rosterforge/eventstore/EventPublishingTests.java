@@ -27,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
@@ -39,6 +41,7 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
+import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
@@ -65,7 +68,13 @@ class EventPublishingTests {
             .withNetworkAliases("postgres")
             .withDatabaseName("rosterforge")
             .withCommand("postgres", "-c", "fsync=off", "-c", "wal_level=logical")
+            .withEnv("POSTGRES_HOST_AUTH_METHOD", "trust") // see TestcontainersConfiguration
             .withInitScript("db/test-roles.sql");
+
+    @DynamicPropertySource
+    static void appRoleDataSources(DynamicPropertyRegistry registry) {
+        TestcontainersConfiguration.registerAppRoleDataSources(registry, POSTGRES);
+    }
 
     @Container
     @ServiceConnection
