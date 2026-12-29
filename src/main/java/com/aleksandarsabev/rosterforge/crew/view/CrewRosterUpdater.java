@@ -4,35 +4,39 @@ import static com.aleksandarsabev.rosterforge.config.ViewUpdaterDatabaseConfigur
 import static com.aleksandarsabev.rosterforge.config.ViewUpdaterDatabaseConfiguration.VIEW_UPDATER_TRANSACTIONS;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
-import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
-import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
+import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
 import com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision;
 
 /**
  * Keeps {@code read_model.crew_roster} and its progress current, one event at a time
  * (ADR-0004 §2, TICKET-022). Runs on the view updater's pool and transactions.
  *
- * <p>TODO (you), all inside the one transaction of {@link #handle}:
+ * <p>Each event is handled in one transaction:
  * <ol>
- *   <li>read the crew member's progress, locked, so a second instance handling the same crew
- *       member (during a rebalance) waits for this one to commit. Their first event has no row
- *       to lock yet: decide how to cover that;</li>
- *   <li>decide, with {@link CrewRosterDecider};</li>
- *   <li>on APPLY: DutyAssigned adds a roster row, DutyUnassigned removes it, and the progress
- *       moves to this version and its created_at;</li>
- *   <li>on anything else: change nothing, return the decision for the listener to report.</li>
+ *   <li>the crew member's progress row is created if missing, then locked, so a second instance
+ *       handling the same crew member (during a rebalance) waits for this one to commit;</li>
+ *   <li>{@link CrewRosterDecider} decides what to do with the event;</li>
+ *   <li>on APPLY, DutyAssigned adds a roster row, DutyUnassigned removes it, and the progress
+ *       moves to this version;</li>
+ *   <li>anything else changes nothing; the decision is returned for the listener to report.</li>
  * </ol>
- * Worth deciding on purpose: what a DutyUnassigned for a duty with no roster row means, and
- * which values (enum names or payload codes) go into the kind and role columns.
+ *
+ * <p>Decisions recorded here:
+ * <ul>
+ *   <li>the kind and role columns hold the Java enum names;</li>
+ *   <li>a DutyUnassigned whose duty has no roster row removes nothing and is not an error.</li>
+ * </ul>
  */
 @Component
 public class CrewRosterUpdater {
@@ -86,51 +90,70 @@ public class CrewRosterUpdater {
     @Transactional(VIEW_UPDATER_TRANSACTIONS)
     public Decision handle(UUID crewMemberId, long version, Instant occurredAt, Instant createdAt,
             CrewMemberEvent event) {
+        Progress progress = lockProgress(crewMemberId);
+        Decision decision = decider.decide(progress.lastApplied(), progress.blocked(), version);
+
+        if (decision == Decision.APPLY) {
+            apply(event, crewMemberId, occurredAt);
+            saveProgress(crewMemberId, version, createdAt);
+        }
+        return decision;
+    }
+
+    /** A crew member's progress: the last applied version (0 if none), and the blocked one or null. */
+    private record Progress(long lastApplied, Long blocked) {}
+
+    /** Creates the progress row if missing, so there is always a row to lock, then locks it. */
+    private Progress lockProgress(UUID crewMemberId) {
         jdbc.sql(ENSURE_PROGRESS)
                 .param("crewMemberId", crewMemberId)
                 .update();
 
-        record Progress(long lastApplied, Long blocked) {}
-
-        Progress progress = jdbc.sql(LOCK_PROGRESS)
+        return jdbc.sql(LOCK_PROGRESS)
                 .param("crewMemberId", crewMemberId)
                 .query((rs, rowNum) -> new Progress(
                         rs.getLong("last_applied_version"),
                         rs.getObject("blocked_version", Long.class)))   // NULL stays null
                 .single();
+    }
 
-        Decision decisionResult = decider.decide(progress.lastApplied, progress.blocked, version);
-
-        if(decisionResult.equals(Decision.APPLY)){
-            switch (event){
-                case DutyAssigned assigned -> {
-                    jdbc.sql(ADD_DUTY)
-                            .param("crewMemberId", crewMemberId)
-                            .param("dutyId", assigned.dutyId())
-                            .param("kind", assigned.kind().name())
-                            .param("role", assigned.role().name())
-                            .param("startsAt", assigned.start().atOffset(ZoneOffset.UTC))
-                            .param("endsAt", assigned.end().atOffset(ZoneOffset.UTC))
-                            .param("assignedAt", occurredAt.atOffset(ZoneOffset.UTC))
-                            .update();
-                }
-                case DutyUnassigned unassigned -> {
-                    jdbc.sql(REMOVE_DUTY)
-                            .param("crewMemberId", crewMemberId)
-                            .param("dutyId", unassigned.dutyId())
-                            .update();
-                }
-            }
-
-            // Moves the bookmark in the same transaction, so a redelivery of this event is
-            // recognised as a duplicate.
-            jdbc.sql(SAVE_PROGRESS)
-                    .param("crewMemberId", crewMemberId)
-                    .param("version", version)
-                    .param("createdAt", createdAt.atOffset(ZoneOffset.UTC))
-                    .update();
+    private void apply(CrewMemberEvent event, UUID crewMemberId, Instant occurredAt) {
+        switch (event) {
+            case DutyAssigned assigned -> addDuty(crewMemberId, assigned, occurredAt);
+            case DutyUnassigned unassigned -> removeDuty(crewMemberId, unassigned.dutyId());
         }
+    }
 
-        return decisionResult;
+    private void addDuty(UUID crewMemberId, DutyAssigned assigned, Instant occurredAt) {
+        jdbc.sql(ADD_DUTY)
+                .param("crewMemberId", crewMemberId)
+                .param("dutyId", assigned.dutyId())
+                .param("kind", assigned.kind().name())
+                .param("role", assigned.role().name())
+                .param("startsAt", utc(assigned.start()))
+                .param("endsAt", utc(assigned.end()))
+                .param("assignedAt", utc(occurredAt))
+                .update();
+    }
+
+    private void removeDuty(UUID crewMemberId, UUID dutyId) {
+        jdbc.sql(REMOVE_DUTY)
+                .param("crewMemberId", crewMemberId)
+                .param("dutyId", dutyId)
+                .update();
+    }
+
+    /** Moves the bookmark in the same transaction, so a redelivery of this event is a duplicate. */
+    private void saveProgress(UUID crewMemberId, long version, Instant createdAt) {
+        jdbc.sql(SAVE_PROGRESS)
+                .param("crewMemberId", crewMemberId)
+                .param("version", version)
+                .param("createdAt", utc(createdAt))
+                .update();
+    }
+
+    /** The Postgres driver accepts OffsetDateTime, not Instant. */
+    private static OffsetDateTime utc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
     }
 }
