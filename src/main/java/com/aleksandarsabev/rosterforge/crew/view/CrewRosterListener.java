@@ -58,7 +58,8 @@ public class CrewRosterListener {
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());
             case SKIP_DUPLICATE -> log.debug("skipped duplicate {} v{} of crew member {} ({}-{}@{})",
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());
-            case REPORT_GAP -> log.warn("gap: {} v{} of crew member {} not applied, an earlier version is missing ({}-{}@{})",
+            // The updater has already warned with the filled range.
+            case FILL_GAP -> log.info("applied {} v{} of crew member {} after filling its gap ({}-{}@{})",
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());
             case REPORT_BLOCKED -> log.warn("blocked: {} v{} of crew member {} not applied, the crew member is blocked ({}-{}@{})",
                     eventType, version, crewMemberId, record.topic(), record.partition(), record.offset());

@@ -7,6 +7,7 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 
 import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
+import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
 import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
 import tools.jackson.core.JacksonException;
@@ -32,7 +33,8 @@ public class CrewRosterErrorHandling {
         handler.addNotRetryableExceptions(
                 MalformedRecordException.class,  // a key or header can't be read
                 UnknownEventTypeException.class, // no Java type for the stored event type
-                JacksonException.class);         // the payload isn't valid for its event type
+                JacksonException.class,          // the payload isn't valid for its event type
+                GapNotFillableException.class);  // the event store can't supply a gap's versions
         // Each failed attempt is a warning; the blocker logs the final error once.
         handler.setLogLevel(KafkaException.Level.WARN);
         return handler;

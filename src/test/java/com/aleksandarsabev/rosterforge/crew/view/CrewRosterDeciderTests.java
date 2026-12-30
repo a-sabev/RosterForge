@@ -2,7 +2,7 @@ package com.aleksandarsabev.rosterforge.crew.view;
 
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.APPLY;
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.REPORT_BLOCKED;
-import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.REPORT_GAP;
+import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.FILL_GAP;
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.SKIP_DUPLICATE;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,8 +26,8 @@ class CrewRosterDeciderTests {
 
         /** Their v1 was lost or is still in flight: applying v2 would build on a missing duty. */
         @Test
-        void reportsAGapWhenTheFirstEventSeenIsNotVersionOne() {
-            assertThat(decider.decide(0, NOT_BLOCKED, 2)).isEqualTo(REPORT_GAP);
+        void fillsAGapWhenTheFirstEventSeenIsNotVersionOne() {
+            assertThat(decider.decide(0, NOT_BLOCKED, 2)).isEqualTo(FILL_GAP);
         }
     }
 
@@ -55,13 +55,13 @@ class CrewRosterDeciderTests {
         }
 
         @Test
-        void reportsAGapWhenAVersionIsMissing() {
-            assertThat(decider.decide(4, NOT_BLOCKED, 6)).isEqualTo(REPORT_GAP);
+        void fillsAGapWhenAVersionIsMissing() {
+            assertThat(decider.decide(4, NOT_BLOCKED, 6)).isEqualTo(FILL_GAP);
         }
 
         @Test
-        void reportsAGapHoweverFarAheadTheVersionIs() {
-            assertThat(decider.decide(4, NOT_BLOCKED, 1_000)).isEqualTo(REPORT_GAP);
+        void fillsAGapHoweverFarAheadTheVersionIs() {
+            assertThat(decider.decide(4, NOT_BLOCKED, 1_000)).isEqualTo(FILL_GAP);
         }
     }
 

@@ -10,7 +10,7 @@ package com.aleksandarsabev.rosterforge.crew.view;
  *   <li>the crew member is blocked: don't apply, report it;</li>
  *   <li>version at or below the last applied one: a duplicate, skip it;</li>
  *   <li>version exactly one above the last applied one: apply it;</li>
- *   <li>version further ahead: a gap, report it and don't apply it (filling it is TICKET-023).</li>
+ *   <li>version further ahead: a gap, fill it from the event store, then apply it (TICKET-023).</li>
  * </ul>
  *
  * <p>TODO (you): decide the order of these checks, and whether the inputs below are the right
@@ -22,7 +22,7 @@ public final class CrewRosterDecider {
     public enum Decision {
         APPLY,
         SKIP_DUPLICATE,
-        REPORT_GAP,
+        FILL_GAP,
         REPORT_BLOCKED
     }
 
@@ -38,6 +38,6 @@ public final class CrewRosterDecider {
 
         if (eventVersion == lastAppliedVersion + 1) { return Decision.APPLY; }
 
-        return Decision.REPORT_GAP;
+        return Decision.FILL_GAP;
     }
 }

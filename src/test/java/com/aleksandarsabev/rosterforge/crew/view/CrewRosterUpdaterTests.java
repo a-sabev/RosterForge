@@ -2,7 +2,6 @@ package com.aleksandarsabev.rosterforge.crew.view;
 
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.APPLY;
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.REPORT_BLOCKED;
-import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.REPORT_GAP;
 import static com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision.SKIP_DUPLICATE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +30,7 @@ import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
 import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
 import com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision;
+import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
 
 /**
  * TICKET-022 against real Postgres, logged in as the view updater role. Each test checks the
@@ -103,11 +103,13 @@ class CrewRosterUpdaterTests {
         assertThat(progress()).containsEntry("last_applied_version", 2L);
     }
 
+    /** Nothing in the event store for this crew member, so the gap can't be filled (more in CrewRosterGapFillTests). */
     @Test
-    void anEventAfterAGapIsNotApplied() {
+    void aGapTheEventStoreCannotFillAppliesNothing() {
         handle(1, assigned(duty));
 
-        assertThat(handle(3, assigned(UUID.randomUUID()))).isEqualTo(REPORT_GAP);
+        assertThatThrownBy(() -> handle(3, assigned(UUID.randomUUID())))
+                .isInstanceOf(GapNotFillableException.class);
 
         assertThat(roster()).extracting(row -> row.get("duty_id")).containsExactly(duty);
         assertThat(progress()).containsEntry("last_applied_version", 1L);
