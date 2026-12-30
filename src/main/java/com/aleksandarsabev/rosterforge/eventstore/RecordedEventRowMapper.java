@@ -10,10 +10,7 @@ import org.springframework.jdbc.core.RowMapper;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
-/**
- * Turns one row of the events table back into a {@link RecordedEvent}: the reverse of what
- * {@link EventStore#append} writes. Any query using it must select every column it reads.
- */
+/** Reads one events row back into a {@link RecordedEvent}; queries must select every column. */
 final class RecordedEventRowMapper implements RowMapper<RecordedEvent<String>> {
 
     static final RecordedEventRowMapper INSTANCE = new RecordedEventRowMapper();

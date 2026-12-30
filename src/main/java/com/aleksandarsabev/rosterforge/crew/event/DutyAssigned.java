@@ -4,12 +4,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * A crew member was put on a duty.
- *
- * <p>It keeps a copy of the duty as it was at that moment, so the event still means the same
- * thing if the duty is changed later.
- */
+/** A crew member was put on a duty; carries a copy of the duty as it was then. */
 public record DutyAssigned(UUID dutyId, DutyKind kind, Instant start, Instant end, DutyRole role)
         implements CrewMemberEvent {
 

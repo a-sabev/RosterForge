@@ -5,8 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Who caused an event, when it happened and which action it belongs to. The caller always
- * supplies it; the store never makes these values up.
+ * Who caused an event, when, and which action it belongs to; always supplied by the caller.
  *
  * @param occurredAt    when it happened in the real world, not when it was saved
  * @param correlationId groups the events of one action, e.g. both sides of a swap

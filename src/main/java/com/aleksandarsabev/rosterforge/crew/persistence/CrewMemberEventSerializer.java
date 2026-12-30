@@ -14,12 +14,8 @@ import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTy
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Turns crew events into a type name plus JSON for saving, and back again.
- *
- * <p>The type names live in one table here, not in class names, so renaming a class doesn't
- * break saved events. When reading, that table picks the class, never the JSON itself. Turning
- * an event into its saved payload uses {@link DutyCodes} for kinds and roles. It has its own
- * {@link JsonMapper}, so changing Spring's JSON settings can't change saved events.
+ * Turns crew events into a saved type name plus JSON, and back. The type names here and the
+ * codes in {@link DutyCodes} are saved data: never change one.
  */
 public final class CrewMemberEventSerializer {
 
@@ -53,8 +49,7 @@ public final class CrewMemberEventSerializer {
     }
 
     /**
-     * Rebuilds a saved event from its type name and JSON. The event id is only there to make
-     * the error message point at the right row.
+     * Rebuilds a saved event; the event id is only for the error message.
      *
      * @throws UnknownEventTypeException if the type name isn't in the table
      */

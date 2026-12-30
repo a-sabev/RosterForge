@@ -7,13 +7,11 @@ import java.util.UUID;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
 /**
- * A saved event, read back: where it sits in its history, who caused it, and the event itself.
- * The store returns the event as raw JSON; each aggregate swaps it for its own event type.
+ * A saved event, read back. E is the raw JSON or the decoded event.
  *
  * @param id         the event's position across all histories
  * @param version    its position within its own history, starting at 1
  * @param recordedAt when it was saved
- * @param <E>        the event: raw JSON, or the decoded event
  */
 public record RecordedEvent<E>(
         long id,

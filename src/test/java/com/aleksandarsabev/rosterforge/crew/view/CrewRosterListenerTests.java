@@ -53,10 +53,7 @@ class CrewRosterListenerTests {
 
     final UUID crew = UUID.randomUUID();
 
-    /**
-     * Events sent while the listener is down are applied once it is back, from where it left
-     * off. v1 is sent again while it is down, as a redelivery would bring it: it changes nothing.
-     */
+    /** Events sent while stopped, including a redelivered v1, are applied once after the restart. */
     @Test
     void afterARestartProcessingResumesWithNoLostAndNoDuplicatedEffects() {
         DutyAssigned first = assigned();

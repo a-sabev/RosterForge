@@ -11,22 +11,8 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import com.zaxxer.hikari.HikariDataSource;
 
 /**
- * The view updaters' own connection pool, logged in as {@code rosterforge_view_updater}
- * (ADR-0004 §5): it may read the event table and change rows in {@code read_model}, nothing
- * else. Credentials come from Vault ({@code rosterforge.datasource.view-updater.*}).
- *
- * <p>Every bean here is {@code defaultCandidate = false}: it is injected only where it is
- * asked for with {@link #VIEW_UPDATER}, and Spring Boot keeps creating the app's main
- * datasource, {@code JdbcClient} and transaction manager (the event writer's) as before.
- *
- * <p>Use it as:
- * <pre>
- * MyViewUpdater(&#64;Qualifier(ViewUpdaterDatabaseConfiguration.VIEW_UPDATER) JdbcClient jdbc)
- *
- * &#64;Transactional(ViewUpdaterDatabaseConfiguration.VIEW_UPDATER_TRANSACTIONS)
- * </pre>
- * A plain {@code @Transactional} would run on the main pool's transaction manager, so the
- * view updater's statements would not be part of it.
+ * The view updater's own pool and transactions, as rosterforge_view_updater (ADR-0004 §5).
+ * Inject with {@code @Qualifier(VIEW_UPDATER)}; a plain {@code @Transactional} uses the main pool.
  */
 @Configuration(proxyBeanMethods = false)
 public class ViewUpdaterDatabaseConfiguration {

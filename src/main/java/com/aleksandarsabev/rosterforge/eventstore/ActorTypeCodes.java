@@ -5,10 +5,7 @@ import java.util.stream.Collectors;
 
 import com.aleksandarsabev.rosterforge.eventstore.envelope.ActorType;
 
-/**
- * Translates {@link ActorType} to the code saved in the actor_type column, and back. The codes
- * must match the database check on that column, and a saved code must never change.
- */
+/** The codes saved for {@link ActorType}. Saved data: never change a code. */
 final class ActorTypeCodes {
 
     static final ActorTypeCodes INSTANCE = new ActorTypeCodes();

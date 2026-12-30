@@ -30,10 +30,7 @@ import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
 import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
-/**
- * TICKET-022: a crew member whose event can't be applied is blocked, never skipped silently,
- * and other crew members carry on. Against real Postgres and Kafka.
- */
+/** TICKET-022: a failing crew member is blocked, never skipped; others carry on. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class CrewRosterBlockerTests {

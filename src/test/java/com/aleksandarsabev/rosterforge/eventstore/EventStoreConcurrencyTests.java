@@ -29,9 +29,8 @@ import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
 import com.aleksandarsabev.rosterforge.eventstore.exception.ConcurrencyConflictException;
 
 /**
- * Two appends race for the same version and exactly one may win. A latch releases both threads
- * at once, and 50 rounds make a missed collision show up. Don't make this @Transactional: each
- * thread needs its own real transaction. If it's ever flaky, that's a real bug, not noise.
+ * Two appends race for one version and exactly one wins, over 50 rounds. Not @Transactional:
+ * each thread needs a real transaction. A flaky run is a real bug.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

@@ -16,10 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Asserts the outcome of the migrations (the schema exists as ADR-0001 and ADR-0002 define
- * it), not merely that Flyway ran: contextLoads passes even when no migration is applied.
- */
+/** Checks the schema the migrations create, not just that Flyway ran. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class EventStoreMigrationTests {

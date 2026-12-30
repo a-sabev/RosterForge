@@ -16,13 +16,8 @@ import org.springframework.stereotype.Component;
 import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
 /**
- * Called by the error handler once an event of a crew member could not be applied after its
- * retries (TICKET-022). Blocks that crew member at the event's version, with the cause, so
- * their later events are reported and not applied while other crew members carry on. The event
- * stays in the event table: the crew member can be caught up from there once the cause is fixed.
- *
- * <p>Returning normally lets the error handler commit the record's offset; throwing keeps it,
- * so the record is delivered again.
+ * Blocks a crew member whose event still fails after the retries, so their later events wait
+ * while others carry on. Returning commits the offset; throwing redelivers the record.
  */
 @Component
 public class CrewRosterBlocker implements ConsumerRecordRecoverer {
@@ -57,10 +52,7 @@ public class CrewRosterBlocker implements ConsumerRecordRecoverer {
         this.jdbc = jdbc;
     }
 
-    /**
-     * Blocks the record's crew member. Returns normally once the outcome is saved or known;
-     * throws when the record can't say who it is about, so it is delivered again.
-     */
+    /** Blocks the record's crew member; throws if the record doesn't say who it is about. */
     @Override
     public void accept(ConsumerRecord<?, ?> record, Exception exception) {
         Throwable cause = NestedExceptionUtils.getMostSpecificCause(exception);

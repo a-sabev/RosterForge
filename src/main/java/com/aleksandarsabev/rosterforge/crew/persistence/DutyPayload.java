@@ -6,10 +6,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/**
- * The saved JSON of a duty event, exactly as it sits in the payload column. Saved events keep
- * these field names and codes forever, so changing them breaks every event already stored.
- */
+/** A duty event's saved JSON. Saved data: never rename a field. */
 record DutyPayload(
         @JsonProperty("dutyId") UUID dutyId,
         @JsonProperty("kind") String kind,

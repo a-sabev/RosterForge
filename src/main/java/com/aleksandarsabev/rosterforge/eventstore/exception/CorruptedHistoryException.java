@@ -2,10 +2,7 @@ package com.aleksandarsabev.rosterforge.eventstore.exception;
 
 import java.util.UUID;
 
-/**
- * A stored history has a gap in its versions, so it can't be trusted for replay. The normal
- * write path can't cause this, so retrying won't help: someone has to look at the data.
- */
+/** A stored history has a hole in its versions; retrying won't help, someone must look. */
 public class CorruptedHistoryException extends RuntimeException {
 
     private static final String MESSAGE = "History %s has version %d where version %d was expected";
