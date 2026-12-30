@@ -40,7 +40,7 @@ class CrewMemberHistoryTests {
     @Autowired
     EventStore store;
 
-    final CrewMemberEventCodec codec = new CrewMemberEventCodec();
+    final CrewMemberEventSerializer serializer = new CrewMemberEventSerializer();
 
     @Test
     void loadsTheStoredEventsAsCrewMemberEventsInOrder() {
@@ -97,7 +97,7 @@ class CrewMemberHistoryTests {
 
     private void append(UUID crew, long expectedVersion, List<CrewMemberEvent> events) {
         List<NewEvent> encoded = events.stream()
-                .map(e -> new NewEvent(codec.typeName(e), codec.toPayload(e)))
+                .map(e -> new NewEvent(serializer.typeName(e), serializer.toPayload(e)))
                 .toList();
         store.append(crew, CrewMemberHistory.AGGREGATE_TYPE, expectedVersion, encoded, metadata());
     }
