@@ -21,10 +21,7 @@ import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 import com.aleksandarsabev.rosterforge.eventstore.exception.CorruptedHistoryException;
 
-/**
- * Loading one history back (TICKET-010), against a real Postgres. Every test uses a fresh
- * aggregate id, because stored events can never be deleted.
- */
+/** Loading a history back (TICKET-010); each test uses a fresh id, since events can't be deleted. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class EventStoreLoadTests {
@@ -107,10 +104,7 @@ class EventStoreLoadTests {
         assertThat(store.load(crew)).isEqualTo(store.load(crew));
     }
 
-    /**
-     * append_events makes a gap impossible, so this writes rows directly (the trigger allows
-     * INSERT) to prove load would refuse a corrupted history rather than replay it.
-     */
+    /** Writes rows directly to make a hole, which append_events can't, to prove load refuses it. */
     @Test
     void aHistoryWithAGapFailsToLoad() {
         UUID crew = UUID.randomUUID();

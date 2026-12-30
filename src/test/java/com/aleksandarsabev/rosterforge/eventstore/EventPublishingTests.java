@@ -49,10 +49,7 @@ import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerialize
 import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
-/**
- * Appends through the event store and reads the topic, with Postgres, Kafka and Kafka Connect
- * configured as in docker/ (TICKET-018, ADR-0003).
- */
+/** Appends through the event store and reads the topic, with Kafka Connect as in docker/ (ADR-0003). */
 @Testcontainers
 @SpringBootTest
 class EventPublishingTests {
@@ -210,10 +207,7 @@ class EventPublishingTests {
         assertThat(recordsFor(crew, 1)).extracting(ConsumerRecord::value).containsExactly("{\"n\": 1}");
     }
 
-    /**
-     * TICKET-022 end to end: a duty event stored through the event store reaches the crew
-     * roster view through Debezium, Kafka and the view updater, within the timeout.
-     */
+    /** TICKET-022 end to end: a stored duty event reaches the crew roster view through Debezium. */
     @Test
     void aStoredDutyEventReachesTheCrewRosterView() throws Exception {
         UUID crew = UUID.randomUUID();
@@ -278,10 +272,7 @@ class EventPublishingTests {
         throw new AssertionError("Connect did not " + (running ? "start" : "stop") + " within " + TIMEOUT);
     }
 
-    /**
-     * Podman's Windows pipe closes idle connections, and the Docker client's first call after a
-     * pause can land on one that is already closed. Retrying once gets a fresh connection.
-     */
+    /** Podman's Windows pipe drops idle connections; retrying once gets a fresh one. */
     private static <T> T podman(java.util.concurrent.Callable<T> call) throws Exception {
         try {
             return call.call();

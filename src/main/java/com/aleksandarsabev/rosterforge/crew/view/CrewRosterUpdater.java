@@ -26,29 +26,9 @@ import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableExcepti
 import com.aleksandarsabev.rosterforge.eventstore.exception.CorruptedHistoryException;
 
 /**
- * Keeps {@code read_model.crew_roster} and its progress current, one event at a time
- * (ADR-0004 §2, TICKET-022). Runs on the view updater's pool and transactions.
- *
- * <p>Each event is handled in one transaction:
- * <ol>
- *   <li>the crew member's progress row is created if missing, then locked, so a second instance
- *       handling the same crew member (during a rebalance) waits for this one to commit;</li>
- *   <li>{@link CrewRosterDecider} decides what to do with the event;</li>
- *   <li>on APPLY, DutyAssigned adds a roster row, DutyUnassigned removes it, and the progress
- *       moves to this version;</li>
- *   <li>on FILL_GAP (TICKET-023), the missing versions are first read from the event store and
- *       applied in order, then the event is applied as on APPLY; if the store can't supply them
- *       all, {@link GapNotFillableException} rolls everything back and the crew member is blocked;</li>
- *   <li>a duplicate or a blocked crew member changes nothing.</li>
- * </ol>
- *
- * <p>The decision is returned for the listener to report.
- *
- * <p>Decisions recorded here:
- * <ul>
- *   <li>the kind and role columns hold the Java enum names;</li>
- *   <li>a DutyUnassigned whose duty has no roster row removes nothing and is not an error.</li>
- * </ul>
+ * Keeps read_model.crew_roster current, one event per transaction (ADR-0004 §2): lock the
+ * progress row, decide, apply (filling a gap first), save the progress. Kind and role hold
+ * enum names; unassigning a duty with no roster row is not an error.
  */
 @Component
 public class CrewRosterUpdater {
@@ -96,14 +76,7 @@ public class CrewRosterUpdater {
         this.history = history;
     }
 
-    /**
-     * @param crewMemberId the record's key
-     * @param version      the event's version (header {@code version}, checked to be at least 1)
-     * @param occurredAt   when it happened (header {@code occurredAt}); a DutyAssigned's assigned_at
-     * @param createdAt    when it was recorded (header {@code createdAt}); saved with the progress
-     * @param event        the decoded payload
-     * @return what was done, so the listener can report it
-     */
+    /** Handles one event in one transaction; returns the decision for the listener to report. */
     @Transactional(VIEW_UPDATER_TRANSACTIONS)
     public Decision handle(UUID crewMemberId, long version, Instant occurredAt, Instant createdAt,
                            CrewMemberEvent event) {
@@ -137,13 +110,8 @@ public class CrewRosterUpdater {
     }
 
     /**
-     * TICKET-023: applies the versions between the last applied one and the arriving one, read
-     * from the event store (ADR-0003 §5), so the view ends up as if every version had arrived.
-     * Runs inside {@link #handle}'s transaction: if anything fails, nothing of the gap is kept.
-     *
-     * <p>Decided: the history is read in its own transaction through {@link CrewMemberHistory}
-     * (the event store keeps the events table's SQL); no cap on the gap's size; a store that
-     * can't supply every missing version means nothing is applied and the crew member is blocked.
+     * Applies the versions between the last applied and the arriving one, read from the event
+     * store; a missing one throws GapNotFillableException, which rolls everything back.
      */
     private void fillGap(UUID crewMemberId, long lastApplied, long arrivingVersion) {
         List<RecordedEvent<CrewMemberEvent>> loadedHistory;
@@ -237,10 +205,7 @@ public class CrewRosterUpdater {
         return recorded.version() > lastApplied && recorded.version() < arrivingVersion;
     }
 
-    /**
-     * Counting is enough: {@link CrewMemberHistory#load} rejects a history with holes, so the
-     * versions found can only fall short at the end, never skip one in the middle.
-     */
+    /** Counting is enough: {@link CrewMemberHistory#load} already rejects holes. */
     private static boolean allVersionsFound(List<RecordedEvent<CrewMemberEvent>> versions, long lastApplied,
             long arrivingVersion) {
         long desiredCount = arrivingVersion - lastApplied - 1;

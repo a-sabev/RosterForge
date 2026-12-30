@@ -16,10 +16,7 @@ import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 import com.aleksandarsabev.rosterforge.eventstore.exception.ConcurrencyConflictException;
 import com.aleksandarsabev.rosterforge.eventstore.exception.CorruptedHistoryException;
 
-/**
- * Saves events to a history and reads a history back. The only code that touches the events
- * table, and it doesn't know what any event means: each aggregate converts its own events.
- */
+/** The only code that touches the events table; it never knows what an event means. */
 @Component
 public class EventStore {
 

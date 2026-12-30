@@ -10,15 +10,7 @@ import org.apache.kafka.common.header.Header;
 
 import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
-/**
- * Parses a crew event record from {@code rosterforge.CrewMember.events}, as the
- * relay publishes it (ADR-0003): the key is the crew member's id, the envelope is in headers.
- * Used by the listener and by the blocker.
- *
- * <p>Every problem throws {@link MalformedRecordException} naming the record and what is wrong
- * with it. Nothing here returns a default: a broken record must stop processing, never be read
- * as something else.
- */
+/** Reads a crew event record's key and headers (ADR-0003); any problem throws MalformedRecordException. */
 class CrewRosterRecordParser {
 
     /** The record's key: the crew member's id (the event's aggregate_id). */

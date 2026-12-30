@@ -21,9 +21,8 @@ import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 import com.aleksandarsabev.rosterforge.eventstore.exception.ConcurrencyConflictException;
 
 /**
- * Appends against a real Postgres. Not @Transactional on purpose: append must commit or roll
- * back on its own, and a test transaction around it would hide exactly that. Stored events can
- * never be deleted (V3), so every test uses a fresh aggregate id and looks only at its own rows.
+ * Appends against real Postgres. Not @Transactional: append must commit or roll back on its own.
+ * Events can't be deleted, so each test uses a fresh aggregate id.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

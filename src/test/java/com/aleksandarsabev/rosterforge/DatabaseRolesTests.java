@@ -25,11 +25,7 @@ import com.aleksandarsabev.rosterforge.eventstore.NewEvent;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
-/**
- * ADR-0004 §5 and INF-3: each role the running app uses can do what it needs and nothing
- * more (V7). Each check runs as that role through {@code SET LOCAL ROLE} in a transaction
- * that is rolled back, so Postgres checks rights exactly as for a login and no data stays.
- */
+/** Each app role can do what it needs and no more (V7); checks run via SET LOCAL ROLE, rolled back. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class DatabaseRolesTests {

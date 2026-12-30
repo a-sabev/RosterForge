@@ -6,10 +6,7 @@ import java.util.stream.Collectors;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
 
-/**
- * The codes saved for duty kinds and roles, and back. They live here, not in the enums, so
- * renaming a constant can't change saved data. A saved code must never change.
- */
+/** The codes saved for duty kinds and roles. Saved data: never change a code. */
 class DutyCodes {
 
     private static final Map<DutyKind, String> KIND_CODES = Map.of(

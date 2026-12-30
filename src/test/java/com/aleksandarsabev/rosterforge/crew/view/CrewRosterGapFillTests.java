@@ -40,11 +40,8 @@ import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 import com.aleksandarsabev.rosterforge.eventstore.exception.CorruptedHistoryException;
 
 /**
- * TICKET-023: a version gap is filled from the event store, against real Postgres and Kafka.
- *
- * <p>How the tests make a real gap without changing production code: this test context has no
- * Debezium relay, so events stored here reach Kafka only when a test sends them. A test stores
- * every version in the event store but sends only some of them to the topic.
+ * TICKET-023. A real gap: this context has no Debezium, so a test stores every version but
+ * sends only some of them to Kafka.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -230,10 +227,7 @@ class CrewRosterGapFillTests {
                 new EventMetadata(Actor.system("test"), OCCURRED_AT, UUID.randomUUID(), null));
     }
 
-    /**
-     * Makes a hole in a stored history, as a damaged database might have. Events are append-only
-     * (V3's trigger); the superuser switches triggers off for this one transaction only.
-     */
+    /** Makes a hole in a stored history; triggers are off for this one transaction only. */
     private void deleteFromTheEventStore(UUID crewMemberId, long version) {
         transactions.executeWithoutResult(status -> {
             jdbc.sql("SET LOCAL session_replication_role = replica").update();

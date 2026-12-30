@@ -4,12 +4,7 @@ import java.util.UUID;
 
 import com.aleksandarsabev.rosterforge.eventstore.exception.CorruptedHistoryException;
 
-/**
- * A version gap can't be filled from the event store (TICKET-023): the crew member's history
- * stops short of the arriving version, or has a hole. The store and Kafka disagree, so nothing
- * of the gap is applied and the crew member is blocked for someone to investigate. Retrying
- * won't help: the store won't grow the missing versions on its own.
- */
+/** The event store can't supply a gap's missing versions; not retried, the crew member is blocked. */
 public class GapNotFillableException extends RuntimeException {
 
     private static final String TOO_SHORT =

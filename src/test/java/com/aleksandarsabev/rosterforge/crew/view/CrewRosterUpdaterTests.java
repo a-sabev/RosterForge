@@ -32,10 +32,7 @@ import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
 import com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision;
 import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
 
-/**
- * TICKET-022 against real Postgres, logged in as the view updater role. Each test checks the
- * view's contents (no duplicated effects), not only that nothing threw.
- */
+/** TICKET-022 against real Postgres, as the view updater role; tests check the view's contents. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class CrewRosterUpdaterTests {
@@ -140,10 +137,7 @@ class CrewRosterUpdaterTests {
         assertThat(roster()).hasSize(1);
     }
 
-    /**
-     * Two instances handling the same first event at once (a rebalance): one applies it, the
-     * other waits on the progress row, then sees it applied.
-     */
+    /** A rebalance: two instances handle the same first event, and only one applies it. */
     @Test
     void theSameEventHandledTwiceAtOnceIsAppliedOnce() throws Exception {
         DutyAssigned event = assigned(duty);
@@ -167,10 +161,7 @@ class CrewRosterUpdaterTests {
         assertThat(progress()).containsEntry("last_applied_version", 1L);
     }
 
-    /**
-     * The duty row is written first, then saving the progress fails (no createdAt): the
-     * duty row must go too, so the view never holds an effect its progress doesn't record.
-     */
+    /** Saving the progress fails after the duty row is written: both must roll back. */
     @Test
     void aFailureAfterTheViewChangeRollsBackBoth() {
         assertThatThrownBy(() -> updater.handle(crew, 1, OCCURRED_AT, null, assigned(duty)))

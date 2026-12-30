@@ -1,21 +1,8 @@
 package com.aleksandarsabev.rosterforge.crew.view;
 
 /**
- * Decides what the crew roster view updater does with one event of a crew member, from that
- * crew member's progress (ADR-0003 §5, TICKET-022). No Kafka and no database here: it can be
- * unit-tested on its own.
- *
- * <p>The rules, as designed:
- * <ul>
- *   <li>the crew member is blocked: don't apply, report it;</li>
- *   <li>version at or below the last applied one: a duplicate, skip it;</li>
- *   <li>version exactly one above the last applied one: apply it;</li>
- *   <li>version further ahead: a gap, fill it from the event store, then apply it (TICKET-023).</li>
- * </ul>
- *
- * <p>TODO (you): decide the order of these checks, and whether the inputs below are the right
- * ones. Edge cases worth a test each: nothing applied yet (version 0), the very first event,
- * a duplicate of an event older than the last one, an event for a blocked crew member.
+ * Decides what to do with one crew event (ADR-0003 §5), checked in order: duplicate, blocked,
+ * next version, gap. Pure: no Kafka, no database.
  */
 public final class CrewRosterDecider {
 

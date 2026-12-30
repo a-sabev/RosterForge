@@ -13,12 +13,8 @@ import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordExcept
 import tools.jackson.core.JacksonException;
 
 /**
- * What happens when the crew roster listener throws (TICKET-022): the record is tried again
- * three times, one second apart, then {@link CrewRosterBlocker} blocks its crew member. Spring
- * Boot attaches this error handler to the listener containers.
- *
- * <p>This bean applies to every listener in the app. With a second view (TICKET-029), each
- * view needs its own blocker, and the error handler has to be set per listener.
+ * Retries a failing crew roster record 3 times, then {@link CrewRosterBlocker} blocks its crew
+ * member. Applies to every listener: a second view (TICKET-029) needs one per listener.
  */
 @Configuration(proxyBeanMethods = false)
 public class CrewRosterErrorHandling {

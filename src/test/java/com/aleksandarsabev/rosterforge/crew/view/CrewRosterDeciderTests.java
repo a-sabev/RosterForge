@@ -45,10 +45,7 @@ class CrewRosterDeciderTests {
             assertThat(decider.decide(4, NOT_BLOCKED, 4)).isEqualTo(SKIP_DUPLICATE);
         }
 
-        /**
-         * The case "insert if missing" gets wrong: v1 assigned a duty, v2 removed it, and a
-         * redelivered v1 must not bring it back.
-         */
+        /** v1 assigned, v2 removed: a redelivered v1 must not bring the duty back. */
         @Test
         void skipsAnOlderVersionDeliveredAgain() {
             assertThat(decider.decide(4, NOT_BLOCKED, 1)).isEqualTo(SKIP_DUPLICATE);
@@ -86,10 +83,7 @@ class CrewRosterDeciderTests {
             assertThat(decider.decide(0, 1L, 2)).isEqualTo(REPORT_BLOCKED);
         }
 
-        /**
-         * Events applied before the block are duplicates, not blocked events: they are skipped
-         * quietly, so a redelivery doesn't log "blocked" for events that were applied long ago.
-         */
+        /** Events applied before the block are duplicates, so they're skipped quietly. */
         @Test
         void skipsAnOldDuplicateQuietly() {
             assertThat(decider.decide(4, 5L, 3)).isEqualTo(SKIP_DUPLICATE);
