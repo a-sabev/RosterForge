@@ -45,5 +45,7 @@ public class TestcontainersConfiguration {
     public static void registerAppRoleDataSources(DynamicPropertyRegistry registry, PostgreSQLContainer<?> postgres) {
         registry.add("rosterforge.datasource.view-updater.jdbc-url", postgres::getJdbcUrl);
         registry.add("rosterforge.datasource.view-updater.username", () -> "rosterforge_view_updater");
+        registry.add("rosterforge.datasource.reader.jdbc-url", postgres::getJdbcUrl);
+        registry.add("rosterforge.datasource.reader.username", () -> "rosterforge_reader");
     }
 }

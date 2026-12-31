@@ -5,7 +5,7 @@ import java.util.stream.Collectors;
 
 
 /** The codes saved for duty kinds and roles. Saved data: never change a code. */
-class DutyCodes {
+public class DutyCodes {
 
     private static final Map<DutyKind, String> KIND_CODES = Map.of(
             DutyKind.FLIGHT, "FLIGHT",
@@ -23,19 +23,19 @@ class DutyCodes {
     private static final String NO_CODE = "No saved code for %s";
     private static final String UNKNOWN_CODE = "Unknown %s code '%s'";
 
-    String code(DutyKind kind) {
+    public String code(DutyKind kind) {
         return code(KIND_CODES, kind);
     }
 
-    String code(DutyRole role) {
+    public String code(DutyRole role) {
         return code(ROLE_CODES, role);
     }
 
-    DutyKind kind(String code) {
+    public DutyKind kind(String code) {
         return value(KINDS, code, "duty kind");
     }
 
-    DutyRole role(String code) {
+    public DutyRole role(String code) {
         return value(ROLES, code, "duty role");
     }
 

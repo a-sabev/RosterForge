@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.aleksandarsabev.rosterforge.crew.command.CrewMemberHistory;
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
+import com.aleksandarsabev.rosterforge.crew.event.DutyCodes;
 import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
 import com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision;
 import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
@@ -70,6 +71,7 @@ public class CrewRosterUpdater {
     private final JdbcClient jdbc;
     private final CrewMemberHistory history;
     private final CrewRosterDecider decider = new CrewRosterDecider();
+    private final DutyCodes codes = new DutyCodes();
 
     public CrewRosterUpdater(@Qualifier(VIEW_UPDATER) JdbcClient jdbc, CrewMemberHistory history) {
         this.jdbc = jdbc;
@@ -166,8 +168,8 @@ public class CrewRosterUpdater {
         jdbc.sql(ADD_DUTY)
                 .param("crewMemberId", crewMemberId)
                 .param("dutyId", assigned.dutyId())
-                .param("kind", assigned.kind().name())
-                .param("role", assigned.role().name())
+                .param("kind", codes.code(assigned.kind()))
+                .param("role", codes.code(assigned.role()))
                 .param("startsAt", utc(assigned.start()))
                 .param("endsAt", utc(assigned.end()))
                 .param("assignedAt", utc(occurredAt))
