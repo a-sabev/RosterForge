@@ -24,10 +24,10 @@ import org.springframework.kafka.core.KafkaTemplate;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
-import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
 /** TICKET-022: a failing crew member is blocked, never skipped; others carry on. */

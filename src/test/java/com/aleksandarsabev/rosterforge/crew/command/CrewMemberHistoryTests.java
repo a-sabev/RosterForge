@@ -1,4 +1,4 @@
-package com.aleksandarsabev.rosterforge.crew.persistence;
+package com.aleksandarsabev.rosterforge.crew.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,11 +14,12 @@ import org.springframework.context.annotation.Import;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
 import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
-import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
+import com.aleksandarsabev.rosterforge.crew.event.exception.UnknownEventTypeException;
 import com.aleksandarsabev.rosterforge.eventstore.EventStore;
 import com.aleksandarsabev.rosterforge.eventstore.ExpectedVersion;
 import com.aleksandarsabev.rosterforge.eventstore.NewEvent;

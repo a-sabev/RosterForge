@@ -24,13 +24,13 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
+import com.aleksandarsabev.rosterforge.crew.command.CrewMemberHistory;
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
 import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
-import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerializer;
-import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberHistory;
 import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
 import com.aleksandarsabev.rosterforge.eventstore.EventStore;
 import com.aleksandarsabev.rosterforge.eventstore.NewEvent;

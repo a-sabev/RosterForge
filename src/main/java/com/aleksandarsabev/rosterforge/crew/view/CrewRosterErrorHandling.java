@@ -6,7 +6,7 @@ import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 
-import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
+import com.aleksandarsabev.rosterforge.crew.event.exception.UnknownEventTypeException;
 import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
 import com.aleksandarsabev.rosterforge.crew.view.exception.MalformedRecordException;
 
