@@ -1,4 +1,4 @@
-package com.aleksandarsabev.rosterforge.crew.persistence.exception;
+package com.aleksandarsabev.rosterforge.crew.event.exception;
 
 /** A saved event's type name is unknown; loading stops rather than skipping it. */
 public class UnknownEventTypeException extends RuntimeException {

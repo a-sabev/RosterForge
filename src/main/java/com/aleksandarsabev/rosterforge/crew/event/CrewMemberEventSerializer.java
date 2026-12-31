@@ -1,15 +1,10 @@
-package com.aleksandarsabev.rosterforge.crew.persistence;
+package com.aleksandarsabev.rosterforge.crew.event;
 
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
-import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
-import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
-import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
-import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
-import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
+import com.aleksandarsabev.rosterforge.crew.event.exception.UnknownEventTypeException;
 
 import tools.jackson.databind.json.JsonMapper;
 

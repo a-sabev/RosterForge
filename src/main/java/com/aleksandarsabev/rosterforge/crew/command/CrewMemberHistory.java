@@ -1,4 +1,4 @@
-package com.aleksandarsabev.rosterforge.crew.persistence;
+package com.aleksandarsabev.rosterforge.crew.command;
 
 import java.util.List;
 import java.util.UUID;
@@ -6,7 +6,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
-import com.aleksandarsabev.rosterforge.crew.persistence.exception.UnknownEventTypeException;
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEventSerializer;
+import com.aleksandarsabev.rosterforge.crew.event.exception.UnknownEventTypeException;
 import com.aleksandarsabev.rosterforge.eventstore.EventStore;
 import com.aleksandarsabev.rosterforge.eventstore.RecordedEvent;
 

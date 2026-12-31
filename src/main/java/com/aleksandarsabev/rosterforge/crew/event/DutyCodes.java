@@ -1,10 +1,8 @@
-package com.aleksandarsabev.rosterforge.crew.persistence;
+package com.aleksandarsabev.rosterforge.crew.event;
 
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
-import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
 
 /** The codes saved for duty kinds and roles. Saved data: never change a code. */
 class DutyCodes {

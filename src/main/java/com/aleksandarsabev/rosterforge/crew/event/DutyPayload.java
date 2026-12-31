@@ -1,4 +1,4 @@
-package com.aleksandarsabev.rosterforge.crew.persistence;
+package com.aleksandarsabev.rosterforge.crew.event;
 
 import java.time.Instant;
 import java.util.Objects;

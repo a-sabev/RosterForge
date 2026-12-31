@@ -42,10 +42,10 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
-import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.Actor;
 import com.aleksandarsabev.rosterforge.eventstore.envelope.EventMetadata;
 
