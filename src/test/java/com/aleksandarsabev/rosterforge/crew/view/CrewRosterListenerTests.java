@@ -22,10 +22,10 @@ import org.springframework.kafka.listener.MessageListenerContainer;
 
 import com.aleksandarsabev.rosterforge.TestcontainersConfiguration;
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
+import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEventSerializer;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyKind;
 import com.aleksandarsabev.rosterforge.crew.event.DutyRole;
-import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberEventSerializer;
 
 /** TICKET-022: the crew roster listener stopping and starting again, against real Kafka and Postgres. */
 @Import(TestcontainersConfiguration.class)

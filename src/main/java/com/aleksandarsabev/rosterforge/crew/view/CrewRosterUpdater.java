@@ -17,10 +17,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.aleksandarsabev.rosterforge.crew.command.CrewMemberHistory;
 import com.aleksandarsabev.rosterforge.crew.event.CrewMemberEvent;
 import com.aleksandarsabev.rosterforge.crew.event.DutyAssigned;
 import com.aleksandarsabev.rosterforge.crew.event.DutyUnassigned;
-import com.aleksandarsabev.rosterforge.crew.persistence.CrewMemberHistory;
 import com.aleksandarsabev.rosterforge.crew.view.CrewRosterDecider.Decision;
 import com.aleksandarsabev.rosterforge.crew.view.exception.GapNotFillableException;
 import com.aleksandarsabev.rosterforge.eventstore.exception.CorruptedHistoryException;
